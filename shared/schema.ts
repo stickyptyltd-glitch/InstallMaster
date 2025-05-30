@@ -168,6 +168,50 @@ export const aiNotifications = pgTable("ai_notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Security events table for intrusion detection
+export const securityEvents = pgTable("security_events", {
+  id: serial("id").primaryKey(),
+  deviceId: integer("device_id").references(() => devices.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  eventType: varchar("event_type").notNull(), // motion_detected, unauthorized_access, failed_login, camera_triggered
+  severity: varchar("severity").notNull(), // low, medium, high, critical
+  location: varchar("location"), // Physical location or room
+  ipAddress: varchar("ip_address"),
+  userAgent: text("user_agent"),
+  photoPath: varchar("photo_path"), // Path to captured photo
+  videoPath: varchar("video_path"), // Path to motion capture video
+  fingerprint: varchar("fingerprint"), // Device fingerprint
+  attempts: integer("attempts").default(1),
+  blocked: boolean("blocked").default(false),
+  motionData: jsonb("motion_data"), // Motion sensor readings
+  cameraData: jsonb("camera_data"), // Camera metadata (resolution, timestamp, etc.)
+  geoLocation: jsonb("geo_location"), // GPS coordinates if available
+  metadata: jsonb("metadata"), // Additional event data
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Security settings table for device-specific configurations
+export const securitySettings = pgTable("security_settings", {
+  id: serial("id").primaryKey(),
+  deviceId: integer("device_id").references(() => devices.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  intrusionDetection: boolean("intrusion_detection").default(false),
+  motionDetection: boolean("motion_detection").default(false),
+  photoCapture: boolean("photo_capture").default(false),
+  videoRecording: boolean("video_recording").default(false),
+  realTimeNotifications: boolean("real_time_notifications").default(true),
+  lockOnIntrusion: boolean("lock_on_intrusion").default(false),
+  maxFailedAttempts: integer("max_failed_attempts").default(3),
+  motionSensitivity: varchar("motion_sensitivity").default("medium"), // low, medium, high
+  cameraQuality: varchar("camera_quality").default("720p"), // 480p, 720p, 1080p, 4k
+  notificationMethods: jsonb("notification_methods").default('["app", "email"]'),
+  trustedIPs: jsonb("trusted_ips").default('[]'),
+  trustedFingerprints: jsonb("trusted_fingerprints").default('[]'),
+  allowedTimeRanges: jsonb("allowed_time_ranges").default('[]'), // Time-based access control
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Team collaboration table
 export const teams = pgTable("teams", {
   id: serial("id").primaryKey(),
@@ -247,6 +291,8 @@ export const devicesRelations = relations(devices, ({ one, many }) => ({
   aiAgents: many(aiAgents),
   aiTasks: many(aiTasks),
   aiNotifications: many(aiNotifications),
+  securityEvents: many(securityEvents),
+  securitySettings: many(securitySettings),
 }));
 
 export const configurationsRelations = relations(configurations, ({ one, many }) => ({
@@ -379,6 +425,28 @@ export const evidenceRelations = relations(evidence, ({ one }) => ({
   }),
   collector: one(users, {
     fields: [evidence.collectedBy],
+    references: [users.id],
+  }),
+}));
+
+export const securityEventsRelations = relations(securityEvents, ({ one }) => ({
+  device: one(devices, {
+    fields: [securityEvents.deviceId],
+    references: [devices.id],
+  }),
+  user: one(users, {
+    fields: [securityEvents.userId],
+    references: [users.id],
+  }),
+}));
+
+export const securitySettingsRelations = relations(securitySettings, ({ one }) => ({
+  device: one(devices, {
+    fields: [securitySettings.deviceId],
+    references: [devices.id],
+  }),
+  user: one(users, {
+    fields: [securitySettings.userId],
     references: [users.id],
   }),
 }));
