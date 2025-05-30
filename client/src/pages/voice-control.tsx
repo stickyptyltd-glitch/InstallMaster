@@ -6,6 +6,7 @@ import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest } from "@/lib/queryClient";
 import Sidebar from "@/components/layout/sidebar";
 import Header from "@/components/layout/header";
+import HandoffDemo from "@/components/handoff-demo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -506,6 +507,11 @@ export default function VoiceControl() {
                 )}
               </CardContent>
             </Card>
+          </div>
+
+          {/* Handoff and Security Demo */}
+          <div className="mt-6">
+            <HandoffDemo />
           </div>
 
           {/* Security Notice */}
