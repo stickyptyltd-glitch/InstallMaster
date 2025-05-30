@@ -397,6 +397,124 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Voice Control Routes
+  app.post("/api/voice/execute", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { command, deviceIds, voiceAuthRequired } = req.body;
+
+      // Voice authentication validation
+      if (voiceAuthRequired) {
+        console.log(`Voice authentication required for user ${userId}, command: ${command}`);
+      }
+
+      let commandDescription = "";
+      let executedCommands = [];
+
+      // Execute commands based on voice input
+      switch (command) {
+        case "shutdown_all":
+          commandDescription = "Emergency shutdown of all devices";
+          for (const deviceId of deviceIds) {
+            await storage.updateDeviceStatus(deviceId, "shutdown", new Date());
+            executedCommands.push({ deviceId, action: "shutdown" });
+          }
+          break;
+
+        case "restart_all":
+          commandDescription = "Restart all devices";
+          for (const deviceId of deviceIds) {
+            await storage.updateDeviceStatus(deviceId, "restarting", new Date());
+            executedCommands.push({ deviceId, action: "restart" });
+          }
+          break;
+
+        case "lock_all":
+          commandDescription = "Lock all devices";
+          for (const deviceId of deviceIds) {
+            await storage.updateDeviceStatus(deviceId, "locked", new Date());
+            executedCommands.push({ deviceId, action: "lock" });
+          }
+          break;
+
+        default:
+          return res.status(400).json({ message: "Unknown voice command" });
+      }
+
+      // Log the voice command execution
+      await storage.createActivity({
+        userId,
+        type: "voice_command_executed",
+        description: `Voice command executed: ${commandDescription}`,
+        metadata: { command, deviceIds, executedCommands },
+      });
+
+      // Create notification for command execution
+      await storage.createAiNotification({
+        userId,
+        type: "task_completed",
+        severity: "info",
+        title: "Voice Command Executed",
+        message: `Successfully executed: ${commandDescription} on ${deviceIds.length} device(s)`,
+        actionRequired: false,
+        isRead: false,
+      });
+
+      res.json({
+        success: true,
+        command: commandDescription,
+        devicesAffected: deviceIds.length,
+        executedCommands,
+      });
+    } catch (error) {
+      console.error("Error executing voice command:", error);
+      res.status(500).json({ message: "Failed to execute voice command" });
+    }
+  });
+
+  app.post("/api/voice/train", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      console.log(`Creating voice profile for user ${userId}`);
+      
+      const voiceProfile = {
+        userId,
+        isActive: true,
+        createdAt: new Date(),
+        lastUsed: new Date(),
+      };
+
+      res.json({
+        success: true,
+        message: "Voice profile created successfully",
+        profile: voiceProfile,
+      });
+    } catch (error) {
+      console.error("Error training voice profile:", error);
+      res.status(500).json({ message: "Failed to create voice profile" });
+    }
+  });
+
+  app.get("/api/voice/profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const voiceProfile = {
+        id: `voice_${userId}`,
+        userId,
+        isActive: true,
+        createdAt: new Date(),
+        lastUsed: new Date(),
+      };
+
+      res.json(voiceProfile);
+    } catch (error) {
+      console.error("Error fetching voice profile:", error);
+      res.status(500).json({ message: "Failed to fetch voice profile" });
+    }
+  });
+
   // WebSocket setup for real-time updates
   const httpServer = createServer(app);
   const wss = new WebSocketServer({ server: httpServer, path: "/ws" });

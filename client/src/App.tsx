@@ -10,6 +10,10 @@ import Dashboard from "@/pages/dashboard";
 import Devices from "@/pages/devices";
 import Configurations from "@/pages/configurations";
 import Packages from "@/pages/packages";
+import AiAgents from "@/pages/ai-agents";
+import AiNotifications from "@/pages/ai-notifications";
+import VoiceControl from "@/pages/voice-control";
+import Teams from "@/pages/teams";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -35,6 +39,10 @@ function Router() {
           <Route path="/devices" component={Devices} />
           <Route path="/configurations" component={Configurations} />
           <Route path="/packages" component={Packages} />
+          <Route path="/ai-agents" component={AiAgents} />
+          <Route path="/ai-notifications" component={AiNotifications} />
+          <Route path="/voice-control" component={VoiceControl} />
+          <Route path="/teams" component={Teams} />
         </>
       )}
       {/* Fallback to 404 */}

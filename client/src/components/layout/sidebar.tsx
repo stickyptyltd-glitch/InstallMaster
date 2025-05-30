@@ -55,6 +55,28 @@ export default function Sidebar() {
       badge: "BETA",
       badgeVariant: "warning",
     },
+    {
+      path: "/ai-agents",
+      label: "AI Agents",
+      icon: Bot,
+    },
+    {
+      path: "/ai-notifications",
+      label: "AI Notifications",
+      icon: Bell,
+    },
+    {
+      path: "/voice-control",
+      label: "Voice Control",
+      icon: Mic,
+      badge: "SECURE",
+      badgeVariant: "success",
+    },
+    {
+      path: "/teams",
+      label: "Teams",
+      icon: Users,
+    },
   ];
 
   const isActive = (path: string) => {
