@@ -467,7 +467,7 @@ export default function SecurityMonitoring() {
                                   key={quality}
                                   size="sm"
                                   variant={settings.cameraQuality === quality ? "default" : "outline"}
-                                  onClick={() => toggleSetting(device.id, "cameraQuality", quality)}
+                                  onClick={() => toggleSetting(device.id, "cameraQuality" as keyof SecuritySettings, quality)}
                                   className="px-2 py-1 text-xs"
                                 >
                                   {quality}
