@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Mic, MicOff, Volume2, VolumeX, Shield, Power, RotateCcw, Lock, Camera, CameraOff, UserCheck, AlertCircle } from "lucide-react";
+import { Mic, MicOff, Volume2, VolumeX, Shield, Power, RotateCcw, Lock, Camera, CameraOff, UserCheck, AlertCircle, Brain, Zap } from "lucide-react";
 import type { Device } from "@shared/schema";
 
 interface VoiceCommand {

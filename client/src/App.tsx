@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -14,6 +15,9 @@ import AiAgents from "@/pages/ai-agents";
 import AiNotifications from "@/pages/ai-notifications";
 import VoiceControl from "@/pages/voice-control";
 import Teams from "@/pages/teams";
+import SecurityMonitoring from "@/pages/security-monitoring";
+import Investigations from "@/pages/investigations";
+import GlobalVoiceControl from "@/components/global-voice-control";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -42,6 +46,8 @@ function Router() {
           <Route path="/ai-agents" component={AiAgents} />
           <Route path="/ai-notifications" component={AiNotifications} />
           <Route path="/voice-control" component={VoiceControl} />
+          <Route path="/security-monitoring" component={SecurityMonitoring} />
+          <Route path="/investigations" component={Investigations} />
           <Route path="/teams" component={Teams} />
         </>
       )}
@@ -52,11 +58,20 @@ function Router() {
 }
 
 function App() {
+  const [globalVoiceVisible, setGlobalVoiceVisible] = useState(false);
+  const { isAuthenticated } = useAuth();
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
         <Router />
+        {isAuthenticated && (
+          <GlobalVoiceControl 
+            isVisible={globalVoiceVisible} 
+            onToggle={() => setGlobalVoiceVisible(!globalVoiceVisible)} 
+          />
+        )}
       </TooltipProvider>
     </QueryClientProvider>
   );
