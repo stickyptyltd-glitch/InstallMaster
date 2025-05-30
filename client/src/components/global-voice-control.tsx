@@ -498,9 +498,9 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
 
     // Wake phrase detection
     const wakePhrases = [
-      /hey computer/i,
-      /computer listen/i,
-      /voice control activate/i
+      /hey sticky/i,
+      /sticky listen/i,
+      /sticky activate/i
     ];
 
     let matchedCommand = null;
@@ -859,7 +859,7 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
                 </div>
               ) : (
                 <p className="text-sm text-gray-500 text-center py-4">
-                  No voice commands yet. Try saying "shutdown all computers"
+                  No voice commands yet. Try saying "Hey Sticky, shutdown all computers"
                 </p>
               )}
             </div>
