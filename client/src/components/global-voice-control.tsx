@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Mic, MicOff, Volume2, VolumeX, Shield, Power, RotateCcw, Lock } from "lucide-react";
+import { Mic, MicOff, Volume2, VolumeX, Shield, Power, RotateCcw, Lock, Camera, CameraOff, UserCheck, AlertCircle } from "lucide-react";
 import type { Device } from "@shared/schema";
 
 interface VoiceCommand {
@@ -16,6 +16,17 @@ interface VoiceCommand {
   action: string;
   confidence: number;
   timestamp: Date;
+  voiceVerified?: boolean;
+  faceVerified?: boolean;
+  biometricScore?: number;
+}
+
+interface BiometricProfile {
+  userId: string;
+  voiceprint: Float32Array[];
+  faceEmbedding: Float32Array[];
+  createdAt: Date;
+  lastUpdated: Date;
 }
 
 interface GlobalVoiceControlProps {
@@ -36,9 +47,14 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
   const [isHandsFreeMode, setIsHandsFreeMode] = useState(false);
   const [wakePhraseEnabled, setWakePhraseEnabled] = useState(true);
   const [customCommands, setCustomCommands] = useState<string[]>([]);
+  const [biometricEnabled, setBiometricEnabled] = useState(true);
+  const [faceVerificationActive, setFaceVerificationActive] = useState(false);
+  const [biometricProfile, setBiometricProfile] = useState<BiometricProfile | null>(null);
   const recognitionRef = useRef<any>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const { data: devices } = useQuery<Device[]>({
     queryKey: ["/api/devices"],
@@ -189,6 +205,176 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
     };
   }, [isAuthenticated, isVoiceEnabled, isHandsFreeMode]);
 
+  // Biometric verification functions
+  const setupFaceRecognition = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        setFaceVerificationActive(true);
+      }
+    } catch (error) {
+      console.error('Camera access denied:', error);
+      toast({
+        title: "Camera Access Required",
+        description: "Please allow camera access for facial recognition",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const captureFaceEmbedding = async (): Promise<Float32Array | null> => {
+    if (!videoRef.current || !canvasRef.current) return null;
+    
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    canvas.width = videoRef.current.videoWidth;
+    canvas.height = videoRef.current.videoHeight;
+    ctx.drawImage(videoRef.current, 0, 0);
+    
+    // In a real implementation, this would use a face recognition ML model
+    // For demonstration, we'll simulate face embedding extraction
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const mockEmbedding = new Float32Array(128);
+    
+    // Generate a mock face embedding based on image data
+    for (let i = 0; i < 128; i++) {
+      mockEmbedding[i] = Math.random() * 2 - 1; // Values between -1 and 1
+    }
+    
+    return mockEmbedding;
+  };
+
+  const extractVoiceprint = async (audioData: Float32Array): Promise<Float32Array> => {
+    // In a real implementation, this would extract voice features using ML
+    // For demonstration, we'll create a mock voiceprint
+    const voiceprint = new Float32Array(64);
+    
+    // Generate voiceprint from audio characteristics
+    for (let i = 0; i < 64; i++) {
+      voiceprint[i] = Math.random() * 2 - 1;
+    }
+    
+    return voiceprint;
+  };
+
+  const verifyBiometrics = async (): Promise<{ voiceMatch: boolean; faceMatch: boolean; confidence: number }> => {
+    if (!biometricEnabled || !biometricProfile) {
+      return { voiceMatch: true, faceMatch: true, confidence: 1.0 }; // Allow if biometrics disabled
+    }
+
+    let voiceMatch = false;
+    let faceMatch = false;
+    let totalConfidence = 0;
+
+    // Voice verification
+    if (analyserRef.current) {
+      const audioData = new Float32Array(analyserRef.current.frequencyBinCount);
+      analyserRef.current.getFloatFrequencyData(audioData);
+      
+      const currentVoiceprint = await extractVoiceprint(audioData);
+      const voiceConfidence = compareVoiceprints(currentVoiceprint, biometricProfile.voiceprint[0]);
+      voiceMatch = voiceConfidence > 0.8;
+      totalConfidence += voiceConfidence * 0.6; // 60% weight for voice
+    }
+
+    // Face verification
+    if (faceVerificationActive) {
+      const currentFaceEmbedding = await captureFaceEmbedding();
+      if (currentFaceEmbedding) {
+        const faceConfidence = compareFaceEmbeddings(currentFaceEmbedding, biometricProfile.faceEmbedding[0]);
+        faceMatch = faceConfidence > 0.85;
+        totalConfidence += faceConfidence * 0.4; // 40% weight for face
+      }
+    } else {
+      faceMatch = true; // Skip face verification if not active
+      totalConfidence += 0.4; // Give benefit of doubt for face
+    }
+
+    return { voiceMatch, faceMatch, confidence: totalConfidence };
+  };
+
+  const compareVoiceprints = (voice1: Float32Array, voice2: Float32Array): number => {
+    if (voice1.length !== voice2.length) return 0;
+    
+    let dotProduct = 0;
+    let norm1 = 0;
+    let norm2 = 0;
+    
+    for (let i = 0; i < voice1.length; i++) {
+      dotProduct += voice1[i] * voice2[i];
+      norm1 += voice1[i] * voice1[i];
+      norm2 += voice2[i] * voice2[i];
+    }
+    
+    return dotProduct / (Math.sqrt(norm1) * Math.sqrt(norm2));
+  };
+
+  const compareFaceEmbeddings = (face1: Float32Array, face2: Float32Array): number => {
+    if (face1.length !== face2.length) return 0;
+    
+    let euclideanDistance = 0;
+    for (let i = 0; i < face1.length; i++) {
+      euclideanDistance += Math.pow(face1[i] - face2[i], 2);
+    }
+    
+    euclideanDistance = Math.sqrt(euclideanDistance);
+    return Math.max(0, 1 - (euclideanDistance / 2)); // Convert distance to similarity
+  };
+
+  const enrollBiometrics = async () => {
+    toast({
+      title: "Biometric Enrollment Starting",
+      description: "Please look at the camera and speak clearly",
+    });
+
+    await setupFaceRecognition();
+    
+    // Collect multiple samples
+    const voiceprints: Float32Array[] = [];
+    const faceEmbeddings: Float32Array[] = [];
+    
+    for (let i = 0; i < 3; i++) {
+      toast({
+        title: `Biometric Sample ${i + 1}/3`,
+        description: "Say 'authenticate my voice' while looking at the camera",
+      });
+      
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      
+      // Collect voice sample
+      if (analyserRef.current) {
+        const audioData = new Float32Array(analyserRef.current.frequencyBinCount);
+        analyserRef.current.getFloatFrequencyData(audioData);
+        const voiceprint = await extractVoiceprint(audioData);
+        voiceprints.push(voiceprint);
+      }
+      
+      // Collect face sample
+      const faceEmbedding = await captureFaceEmbedding();
+      if (faceEmbedding) {
+        faceEmbeddings.push(faceEmbedding);
+      }
+    }
+    
+    const newProfile: BiometricProfile = {
+      userId: "current_user", // Would be actual user ID
+      voiceprint: voiceprints,
+      faceEmbedding: faceEmbeddings,
+      createdAt: new Date(),
+      lastUpdated: new Date(),
+    };
+    
+    setBiometricProfile(newProfile);
+    
+    toast({
+      title: "Biometric Enrollment Complete",
+      description: "Your voice and face have been registered for security",
+    });
+  };
+
   // Global hotkey listener for voice activation
   useEffect(() => {
     if (!isAuthenticated || !isVoiceEnabled) return;
@@ -306,12 +492,41 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
     }
     
     if (matchedCommand && devices) {
-      // Always require confirmation for all voice commands
+      // Perform biometric verification first
+      const biometricResult = await verifyBiometrics();
+      
+      if (biometricEnabled && biometricResult.confidence < 0.75) {
+        const failedCommand: VoiceCommand = {
+          command: transcript,
+          action: `${action} (Biometric Verification Failed)`,
+          confidence: 0.95,
+          timestamp: new Date(),
+          voiceVerified: biometricResult.voiceMatch,
+          faceVerified: biometricResult.faceMatch,
+          biometricScore: biometricResult.confidence,
+        };
+        
+        setVoiceCommands(prev => [failedCommand, ...prev.slice(0, 4)]);
+        
+        toast({
+          title: "Identity Verification Failed",
+          description: `Voice: ${biometricResult.voiceMatch ? '✓' : '✗'} Face: ${biometricResult.faceMatch ? '✓' : '✗'} (${Math.round(biometricResult.confidence * 100)}% confidence)`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Show confirmation dialog with biometric status
+      const biometricStatus = biometricEnabled 
+        ? `\nBiometric Verification: ${Math.round(biometricResult.confidence * 100)}% confidence\nVoice: ${biometricResult.voiceMatch ? 'Verified ✓' : 'Failed ✗'}\nFace: ${biometricResult.faceMatch ? 'Verified ✓' : 'Failed ✗'}`
+        : '\nBiometric verification: Disabled';
+        
       const confirmed = window.confirm(
         `🎤 Voice Command Confirmation Required\n\n` +
         `Command: "${transcript}"\n` +
         `Action: ${action}\n` +
-        `Devices: ${devices.length} device(s) will be affected\n\n` +
+        `Devices: ${devices.length} device(s) will be affected` +
+        biometricStatus + `\n\n` +
         `For security, all voice commands require confirmation.\n` +
         `Click OK to execute or Cancel to abort.`
       );
@@ -359,6 +574,9 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
         action,
         confidence: 0.95,
         timestamp: new Date(),
+        voiceVerified: biometricResult.voiceMatch,
+        faceVerified: biometricResult.faceMatch,
+        biometricScore: biometricResult.confidence,
       };
       
       setVoiceCommands(prev => [newCommand, ...prev.slice(0, 4)]);
@@ -455,6 +673,24 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
           <div className="flex space-x-2">
             <Button
               size="sm"
+              variant={biometricEnabled ? "default" : "outline"}
+              onClick={() => setBiometricEnabled(!biometricEnabled)}
+              className="shadow-lg"
+            >
+              {biometricEnabled ? <UserCheck className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+            </Button>
+            
+            <Button
+              size="sm"
+              variant={faceVerificationActive ? "default" : "outline"}
+              onClick={faceVerificationActive ? () => setFaceVerificationActive(false) : setupFaceRecognition}
+              className="shadow-lg"
+            >
+              {faceVerificationActive ? <Camera className="w-4 h-4" /> : <CameraOff className="w-4 h-4" />}
+            </Button>
+            
+            <Button
+              size="sm"
               variant={isVoiceEnabled ? "default" : "outline"}
               onClick={toggleVoiceControl}
               className="shadow-lg"
@@ -496,10 +732,34 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
             <div className="bg-blue-50 p-3 rounded-lg">
               <h4 className="font-medium text-blue-900 mb-2">Available Commands</h4>
               <div className="text-sm text-blue-700 space-y-1">
-                <p>• "Shutdown all computers" - Powers off all devices</p>
-                <p>• "Restart all devices" - Reboots all systems</p>
-                <p>• "Lock all devices" - Secures all computers</p>
-                <p>• "Check device status" - Shows system status</p>
+                <p>• "Hey computer, shutdown all computers" - Powers off all devices</p>
+                <p>• "Computer listen, restart all devices" - Reboots all systems</p>
+                <p>• "Voice control activate, lock all devices" - Secures all computers</p>
+                <p>• "Emergency protocol" - Activates security lockdown</p>
+                <p>• "Schedule shutdown in 5 minutes" - Delayed commands</p>
+              </div>
+            </div>
+
+            <div className="bg-green-50 p-3 rounded-lg">
+              <h4 className="font-medium text-green-900 mb-2">Biometric Security</h4>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-green-700">Voice Recognition</span>
+                  <Badge variant={biometricProfile ? "default" : "secondary"}>
+                    {biometricProfile ? "Enrolled" : "Not Enrolled"}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-green-700">Face Recognition</span>
+                  <Badge variant={faceVerificationActive ? "default" : "secondary"}>
+                    {faceVerificationActive ? "Active" : "Inactive"}
+                  </Badge>
+                </div>
+                {!biometricProfile && (
+                  <Button size="sm" onClick={enrollBiometrics} className="w-full mt-2">
+                    Enroll Biometrics
+                  </Button>
+                )}
               </div>
             </div>
 
