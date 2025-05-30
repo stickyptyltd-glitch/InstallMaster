@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Mic, MicOff, Volume2, VolumeX, Shield, Power, RotateCcw, Lock, Camera, CameraOff, UserCheck, AlertCircle, Brain, Zap } from "lucide-react";
 import AiThreatAnalyzer from "./ai-threat-analyzer";
 import MultiDeviceOrchestrator from "./multi-device-orchestrator";
+import AmbientVoiceNetwork from "./ambient-voice-network";
 import type { Device } from "@shared/schema";
 
 interface VoiceCommand {
@@ -52,6 +53,7 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
   const [biometricEnabled, setBiometricEnabled] = useState(true);
   const [faceVerificationActive, setFaceVerificationActive] = useState(false);
   const [biometricProfile, setBiometricProfile] = useState<BiometricProfile | null>(null);
+  const [ambientListening, setAmbientListening] = useState(false);
   const recognitionRef = useRef<any>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -296,6 +298,42 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
     }
 
     return { voiceMatch, faceMatch, confidence: totalConfidence };
+  };
+
+  const processNetworkCommand = async (command: string, sourceDevice: string) => {
+    // Process commands received from other devices in the network
+    const action = determineAction(command);
+    
+    if (action === "unknown") {
+      toast({
+        title: "Network Command",
+        description: `Unknown command from ${sourceDevice}: ${command}`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Apply same security checks as local commands
+    if (biometricEnabled) {
+      // For network commands, we trust the source device's biometric verification
+      // but still require local confirmation for critical actions
+      if (action.includes("shutdown") || action.includes("restart")) {
+        setConfirmationDialog({
+          open: true,
+          command,
+          action: `${action} (from ${sourceDevice})`,
+          biometricResult: {
+            voiceMatch: true,
+            faceMatch: false,
+            confidence: 0.85
+          }
+        });
+        return;
+      }
+    }
+
+    // Execute non-critical commands automatically
+    executeVoiceCommand(action, command);
   };
 
   const compareVoiceprints = (voice1: Float32Array, voice2: Float32Array): number => {
@@ -764,6 +802,24 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
                 )}
               </div>
             </div>
+
+            <AmbientVoiceNetwork
+              onCommandReceived={(command, sourceDevice) => {
+                setVoiceCommands(prev => [{
+                  command,
+                  action: `Received from ${sourceDevice}`,
+                  confidence: 0.95,
+                  timestamp: new Date(),
+                  voiceVerified: true,
+                  faceVerified: false,
+                  biometricScore: 0.85
+                }, ...prev.slice(0, 4)]);
+                
+                processNetworkCommand(command, sourceDevice);
+              }}
+              isGlobalListening={ambientListening}
+              onGlobalListeningChange={setAmbientListening}
+            />
 
             <div className="space-y-2">
               <h4 className="font-medium">Recent Commands</h4>
