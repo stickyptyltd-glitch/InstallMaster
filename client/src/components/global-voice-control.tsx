@@ -787,9 +787,9 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
             <div className="bg-blue-50 p-3 rounded-lg">
               <h4 className="font-medium text-blue-900 mb-2">Available Commands</h4>
               <div className="text-sm text-blue-700 space-y-1">
-                <p>• "Hey computer, shutdown all computers" - Powers off all devices</p>
-                <p>• "Computer listen, restart all devices" - Reboots all systems</p>
-                <p>• "Voice control activate, lock all devices" - Secures all computers</p>
+                <p>• "Hey Sticky, shutdown all computers" - Powers off all devices</p>
+                <p>• "Sticky listen, restart all devices" - Reboots all systems</p>
+                <p>• "Sticky activate, lock all devices" - Secures all computers</p>
                 <p>• "Emergency protocol" - Activates security lockdown</p>
                 <p>• "Schedule shutdown in 5 minutes" - Delayed commands</p>
               </div>

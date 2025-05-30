@@ -197,9 +197,9 @@ export default function AmbientVoiceNetwork({
       recognition.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript.toLowerCase();
         
-        if (transcript.includes('hey computer') || 
-            transcript.includes('computer listen') || 
-            transcript.includes('voice control activate')) {
+        if (transcript.includes('hey sticky') || 
+            transcript.includes('sticky listen') || 
+            transcript.includes('sticky activate')) {
           
           // Wake phrase detected - start full command listening
           setCurrentProcessingDevice(getCurrentDeviceId());
