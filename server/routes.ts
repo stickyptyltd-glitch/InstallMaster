@@ -1,0 +1,438 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import {
+  insertDeviceSchema,
+  insertConfigurationSchema,
+  insertPackageSchema,
+  insertDeploymentSchema,
+  insertActivitySchema,
+} from "@shared/schema";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Dashboard stats
+  app.get("/api/dashboard/stats", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const stats = await storage.getDashboardStats(userId);
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard stats" });
+    }
+  });
+
+  // Device routes
+  app.get("/api/devices", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const devices = await storage.getDevices(userId);
+      res.json(devices);
+    } catch (error) {
+      console.error("Error fetching devices:", error);
+      res.status(500).json({ message: "Failed to fetch devices" });
+    }
+  });
+
+  app.get("/api/devices/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const deviceId = parseInt(req.params.id);
+      const device = await storage.getDevice(deviceId);
+      
+      if (!device) {
+        return res.status(404).json({ message: "Device not found" });
+      }
+
+      // Check if user owns this device
+      if (device.userId !== req.user.claims.sub) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      res.json(device);
+    } catch (error) {
+      console.error("Error fetching device:", error);
+      res.status(500).json({ message: "Failed to fetch device" });
+    }
+  });
+
+  app.post("/api/devices", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const deviceData = insertDeviceSchema.parse({
+        ...req.body,
+        userId,
+      });
+
+      const device = await storage.createDevice(deviceData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId,
+        deviceId: device.id,
+        type: "device_registered",
+        description: `Device ${device.name} was registered`,
+      });
+
+      res.status(201).json(device);
+    } catch (error) {
+      console.error("Error creating device:", error);
+      res.status(500).json({ message: "Failed to create device" });
+    }
+  });
+
+  app.patch("/api/devices/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const deviceId = parseInt(req.params.id);
+      const device = await storage.getDevice(deviceId);
+      
+      if (!device) {
+        return res.status(404).json({ message: "Device not found" });
+      }
+
+      if (device.userId !== req.user.claims.sub) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const updates = insertDeviceSchema.partial().parse(req.body);
+      const updatedDevice = await storage.updateDevice(deviceId, updates);
+
+      res.json(updatedDevice);
+    } catch (error) {
+      console.error("Error updating device:", error);
+      res.status(500).json({ message: "Failed to update device" });
+    }
+  });
+
+  app.patch("/api/devices/:id/status", isAuthenticated, async (req: any, res) => {
+    try {
+      const deviceId = parseInt(req.params.id);
+      const { status, lastSeen } = req.body;
+
+      const device = await storage.getDevice(deviceId);
+      if (!device) {
+        return res.status(404).json({ message: "Device not found" });
+      }
+
+      if (device.userId !== req.user.claims.sub) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const updatedDevice = await storage.updateDeviceStatus(
+        deviceId,
+        status,
+        lastSeen ? new Date(lastSeen) : new Date()
+      );
+
+      // Log activity for status changes
+      const userId = req.user.claims.sub;
+      await storage.createActivity({
+        userId,
+        deviceId,
+        type: `device_${status}`,
+        description: `Device ${device.name} went ${status}`,
+      });
+
+      // Broadcast status update via WebSocket
+      broadcastDeviceStatus(deviceId, status);
+
+      res.json(updatedDevice);
+    } catch (error) {
+      console.error("Error updating device status:", error);
+      res.status(500).json({ message: "Failed to update device status" });
+    }
+  });
+
+  app.delete("/api/devices/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const deviceId = parseInt(req.params.id);
+      const device = await storage.getDevice(deviceId);
+      
+      if (!device) {
+        return res.status(404).json({ message: "Device not found" });
+      }
+
+      if (device.userId !== req.user.claims.sub) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      await storage.deleteDevice(deviceId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting device:", error);
+      res.status(500).json({ message: "Failed to delete device" });
+    }
+  });
+
+  // Configuration routes
+  app.get("/api/configurations", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const configurations = await storage.getConfigurations(userId);
+      res.json(configurations);
+    } catch (error) {
+      console.error("Error fetching configurations:", error);
+      res.status(500).json({ message: "Failed to fetch configurations" });
+    }
+  });
+
+  app.get("/api/configurations/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const configId = parseInt(req.params.id);
+      const config = await storage.getConfiguration(configId);
+      
+      if (!config) {
+        return res.status(404).json({ message: "Configuration not found" });
+      }
+
+      if (config.userId !== req.user.claims.sub) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching configuration:", error);
+      res.status(500).json({ message: "Failed to fetch configuration" });
+    }
+  });
+
+  app.post("/api/configurations", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const configData = insertConfigurationSchema.parse({
+        ...req.body,
+        userId,
+        authorId: userId,
+      });
+
+      const config = await storage.createConfiguration(configData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId,
+        configurationId: config.id,
+        type: "configuration_created",
+        description: `Configuration ${config.name} v${config.version} was created`,
+      });
+
+      res.status(201).json(config);
+    } catch (error) {
+      console.error("Error creating configuration:", error);
+      res.status(500).json({ message: "Failed to create configuration" });
+    }
+  });
+
+  app.patch("/api/configurations/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const configId = parseInt(req.params.id);
+      const config = await storage.getConfiguration(configId);
+      
+      if (!config) {
+        return res.status(404).json({ message: "Configuration not found" });
+      }
+
+      if (config.userId !== req.user.claims.sub) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const updates = insertConfigurationSchema.partial().parse(req.body);
+      const updatedConfig = await storage.updateConfiguration(configId, updates);
+
+      res.json(updatedConfig);
+    } catch (error) {
+      console.error("Error updating configuration:", error);
+      res.status(500).json({ message: "Failed to update configuration" });
+    }
+  });
+
+  app.delete("/api/configurations/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const configId = parseInt(req.params.id);
+      const config = await storage.getConfiguration(configId);
+      
+      if (!config) {
+        return res.status(404).json({ message: "Configuration not found" });
+      }
+
+      if (config.userId !== req.user.claims.sub) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      await storage.deleteConfiguration(configId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting configuration:", error);
+      res.status(500).json({ message: "Failed to delete configuration" });
+    }
+  });
+
+  // Package routes
+  app.get("/api/packages", async (req, res) => {
+    try {
+      const packages = await storage.getPackages();
+      res.json(packages);
+    } catch (error) {
+      console.error("Error fetching packages:", error);
+      res.status(500).json({ message: "Failed to fetch packages" });
+    }
+  });
+
+  app.get("/api/packages/:id", async (req, res) => {
+    try {
+      const packageId = parseInt(req.params.id);
+      const pkg = await storage.getPackage(packageId);
+      
+      if (!pkg) {
+        return res.status(404).json({ message: "Package not found" });
+      }
+
+      res.json(pkg);
+    } catch (error) {
+      console.error("Error fetching package:", error);
+      res.status(500).json({ message: "Failed to fetch package" });
+    }
+  });
+
+  app.post("/api/packages", isAuthenticated, async (req, res) => {
+    try {
+      const packageData = insertPackageSchema.parse(req.body);
+      const pkg = await storage.createPackage(packageData);
+      res.status(201).json(pkg);
+    } catch (error) {
+      console.error("Error creating package:", error);
+      res.status(500).json({ message: "Failed to create package" });
+    }
+  });
+
+  // Deployment routes
+  app.get("/api/deployments", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const deployments = await storage.getDeployments(userId);
+      res.json(deployments);
+    } catch (error) {
+      console.error("Error fetching deployments:", error);
+      res.status(500).json({ message: "Failed to fetch deployments" });
+    }
+  });
+
+  app.post("/api/deployments", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const deploymentData = insertDeploymentSchema.parse(req.body);
+
+      // Verify user owns the device
+      const device = await storage.getDevice(deploymentData.deviceId);
+      if (!device || device.userId !== userId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const deployment = await storage.createDeployment(deploymentData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId,
+        deviceId: deployment.deviceId,
+        configurationId: deployment.configurationId,
+        type: "deployment_started",
+        description: `Deployment started for device ${device.name}`,
+      });
+
+      res.status(201).json(deployment);
+    } catch (error) {
+      console.error("Error creating deployment:", error);
+      res.status(500).json({ message: "Failed to create deployment" });
+    }
+  });
+
+  app.patch("/api/deployments/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const deploymentId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      
+      // Verify user owns the deployment through device ownership
+      const deployment = await storage.getDeployments(userId);
+      const targetDeployment = deployment.find(d => d.id === deploymentId);
+      
+      if (!targetDeployment) {
+        return res.status(404).json({ message: "Deployment not found" });
+      }
+
+      const updates = insertDeploymentSchema.partial().parse(req.body);
+      const updatedDeployment = await storage.updateDeployment(deploymentId, updates);
+
+      res.json(updatedDeployment);
+    } catch (error) {
+      console.error("Error updating deployment:", error);
+      res.status(500).json({ message: "Failed to update deployment" });
+    }
+  });
+
+  // Activity routes
+  app.get("/api/activities", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
+      const activities = await storage.getActivities(userId, limit);
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching activities:", error);
+      res.status(500).json({ message: "Failed to fetch activities" });
+    }
+  });
+
+  // WebSocket setup for real-time updates
+  const httpServer = createServer(app);
+  const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
+
+  const clients = new Set<WebSocket>();
+
+  wss.on("connection", (ws) => {
+    clients.add(ws);
+    console.log("Client connected to WebSocket");
+
+    ws.on("close", () => {
+      clients.delete(ws);
+      console.log("Client disconnected from WebSocket");
+    });
+
+    ws.on("error", (error) => {
+      console.error("WebSocket error:", error);
+      clients.delete(ws);
+    });
+  });
+
+  // Function to broadcast device status updates
+  function broadcastDeviceStatus(deviceId: number, status: string) {
+    const message = JSON.stringify({
+      type: "device_status_update",
+      deviceId,
+      status,
+      timestamp: new Date().toISOString(),
+    });
+
+    clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(message);
+      }
+    });
+  }
+
+  return httpServer;
+}
