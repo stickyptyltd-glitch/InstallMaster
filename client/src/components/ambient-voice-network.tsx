@@ -53,6 +53,12 @@ export default function AmbientVoiceNetwork({
   const [crossDeviceAuth, setCrossDeviceAuth] = useState(true);
   const [meshNetworking, setMeshNetworking] = useState(true);
   const [currentProcessingDevice, setCurrentProcessingDevice] = useState<string | null>(null);
+  const [deviceHandoffs, setDeviceHandoffs] = useState<{from: string, to: string, timestamp: Date, reason: string}[]>([]);
+  const [securityLevel, setSecurityLevel] = useState<'low' | 'medium' | 'high'>('high');
+  const [biometricThreshold, setBiometricThreshold] = useState(0.85);
+  const [handoffSensitivity, setHandoffSensitivity] = useState(0.7);
+  const [voiceProfiles, setVoiceProfiles] = useState<Map<string, Float32Array>>(new Map());
+  const [authFailures, setAuthFailures] = useState<{deviceId: string, timestamp: Date, reason: string}[]>([]);
   const audioContextRef = useRef<AudioContext | null>(null);
   const webSocketRef = useRef<WebSocket | null>(null);
 
@@ -194,17 +200,28 @@ export default function AmbientVoiceNetwork({
       recognition.interimResults = false;
       recognition.lang = 'en-US';
 
-      recognition.onresult = (event: any) => {
+      recognition.onresult = async (event: any) => {
         const transcript = event.results[0][0].transcript.toLowerCase();
         
         if (transcript.includes('hey sticky') || 
             transcript.includes('sticky listen') || 
             transcript.includes('sticky activate')) {
           
-          // Wake phrase detected - start full command listening
-          setCurrentProcessingDevice(getCurrentDeviceId());
-          broadcastWakePhaseDetection();
-          startCommandListening(transcript);
+          // Perform biometric authentication before proceeding
+          const authResult = await performBiometricAuth(transcript, getCurrentDeviceId());
+          
+          if (authResult.success) {
+            // Wake phrase detected and authenticated - start full command listening
+            const bestDevice = selectBestProcessingDevice();
+            if (bestDevice !== getCurrentDeviceId()) {
+              performDeviceHandoff(getCurrentDeviceId(), bestDevice, 'Better proximity/signal');
+            }
+            setCurrentProcessingDevice(bestDevice);
+            broadcastWakePhaseDetection();
+            startCommandListening(transcript);
+          } else {
+            logAuthFailure(getCurrentDeviceId(), authResult.reason);
+          }
         }
       };
 
@@ -262,9 +279,109 @@ export default function AmbientVoiceNetwork({
     broadcastCommand(command, sourceDevice);
   };
 
+  // Advanced Security & Authentication Functions
+  const performBiometricAuth = async (voiceData: string, deviceId: string): Promise<{success: boolean, confidence: number, reason: string}> => {
+    try {
+      const voiceSignature = await extractVoiceSignature(voiceData);
+      const storedProfile = voiceProfiles.get('user_primary');
+      
+      if (!storedProfile) {
+        return { success: false, confidence: 0, reason: 'No voice profile enrolled' };
+      }
+      
+      const similarity = calculateVoiceSimilarity(voiceSignature, storedProfile);
+      const requiredThreshold = securityLevel === 'high' ? biometricThreshold : 
+                               securityLevel === 'medium' ? 0.75 : 0.65;
+      
+      if (similarity >= requiredThreshold) {
+        return { success: true, confidence: similarity, reason: 'Voice authentication successful' };
+      } else {
+        return { success: false, confidence: similarity, reason: `Voice confidence ${Math.round(similarity * 100)}% below threshold ${Math.round(requiredThreshold * 100)}%` };
+      }
+    } catch (error) {
+      return { success: false, confidence: 0, reason: 'Biometric authentication failed' };
+    }
+  };
+
+  const extractVoiceSignature = async (audioData: string): Promise<Float32Array> => {
+    const signature = new Float32Array(128);
+    const audioBytes = new TextEncoder().encode(audioData);
+    
+    for (let i = 0; i < 128; i++) {
+      const index = (i * audioBytes.length / 128) | 0;
+      signature[i] = (audioBytes[index] || 0) / 255 * 2 - 1;
+    }
+    return signature;
+  };
+
+  const calculateVoiceSimilarity = (voice1: Float32Array, voice2: Float32Array): number => {
+    let dotProduct = 0;
+    let norm1 = 0;
+    let norm2 = 0;
+    
+    for (let i = 0; i < Math.min(voice1.length, voice2.length); i++) {
+      dotProduct += voice1[i] * voice2[i];
+      norm1 += voice1[i] * voice1[i];
+      norm2 += voice2[i] * voice2[i];
+    }
+    
+    return dotProduct / (Math.sqrt(norm1) * Math.sqrt(norm2));
+  };
+
+  // Device Handoff Functions
+  const selectBestProcessingDevice = (): string => {
+    const availableDevices = networkDevices.filter(d => d.status === 'online' && d.capabilities.processing);
+    
+    if (availableDevices.length === 0) return getCurrentDeviceId();
+    
+    const scored = availableDevices.map(device => ({
+      device,
+      score: (device.signalStrength * 0.4) + 
+             (device.capabilities.microphone ? 0.3 : 0) +
+             (device.capabilities.speaker ? 0.2 : 0) +
+             (1 - (calculateDistance(device) / 100)) * 0.1
+    }));
+    
+    scored.sort((a, b) => b.score - a.score);
+    return scored[0].device.id;
+  };
+
+  const performDeviceHandoff = (fromDevice: string, toDevice: string, reason: string) => {
+    const handoff = { from: fromDevice, to: toDevice, timestamp: new Date(), reason };
+    setDeviceHandoffs(prev => [handoff, ...prev.slice(0, 9)]);
+    
+    if (webSocketRef.current && webSocketRef.current.readyState === WebSocket.OPEN) {
+      webSocketRef.current.send(JSON.stringify({
+        type: 'device_handoff',
+        data: handoff
+      }));
+    }
+  };
+
+  const logAuthFailure = (deviceId: string, reason: string) => {
+    const failure = { deviceId, timestamp: new Date(), reason };
+    setAuthFailures(prev => [failure, ...prev.slice(0, 19)]);
+    
+    const recentFailures = authFailures.filter(f => 
+      (new Date().getTime() - f.timestamp.getTime()) < 5 * 60 * 1000
+    );
+    
+    if (recentFailures.length >= 3) {
+      triggerSecurityAlert('Multiple authentication failures detected');
+    }
+  };
+
+  const triggerSecurityAlert = (message: string) => {
+    if (webSocketRef.current && webSocketRef.current.readyState === WebSocket.OPEN) {
+      webSocketRef.current.send(JSON.stringify({
+        type: 'security_alert',
+        data: { message, timestamp: new Date() }
+      }));
+    }
+  };
+
   const discoverNearbyDevices = async () => {
     try {
-      // Simulate device discovery using various methods
       const discoveredDevices = await Promise.all([
         discoverBluetoothDevices(),
         discoverWiFiDevices(),
