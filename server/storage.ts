@@ -5,6 +5,9 @@ import {
   packages,
   deployments,
   activities,
+  aiAgents,
+  aiTasks,
+  aiNotifications,
   type User,
   type UpsertUser,
   type Device,
@@ -17,6 +20,12 @@ import {
   type InsertDeployment,
   type Activity,
   type InsertActivity,
+  type AiAgent,
+  type InsertAiAgent,
+  type AiTask,
+  type InsertAiTask,
+  type AiNotification,
+  type InsertAiNotification,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, sql } from "drizzle-orm";

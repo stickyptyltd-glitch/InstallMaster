@@ -18,7 +18,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertPackageSchema } from "@shared/schema";
 import { z } from "zod";
-import { Plus, Package, Search, Download, Code, Shield, Monitor, Globe } from "lucide-react";
+import { Plus, Package as PackageIcon, Search, Download, Code, Shield, Monitor, Globe } from "lucide-react";
 import type { Package } from "@shared/schema";
 
 const packageFormSchema = insertPackageSchema.extend({
@@ -105,7 +105,7 @@ export default function Packages() {
       case "security":
         return <Shield className="w-5 h-5" />;
       default:
-        return <Package className="w-5 h-5" />;
+        return <PackageIcon className="w-5 h-5" />;
     }
   };
 

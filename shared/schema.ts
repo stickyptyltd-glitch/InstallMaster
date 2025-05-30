@@ -62,7 +62,7 @@ export const configurations = pgTable("configurations", {
   version: varchar("version").notNull(),
   status: varchar("status").notNull().default("draft"), // draft, active, archived
   configData: jsonb("config_data").notNull(), // Packages, settings, etc.
-  parentConfigId: integer("parent_config_id").references(() => configurations.id),
+  parentConfigId: integer("parent_config_id"),
   authorId: varchar("author_id").references(() => users.id).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -112,11 +112,70 @@ export const activities = pgTable("activities", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// AI Agents table for personal device management
+export const aiAgents = pgTable("ai_agents", {
+  id: serial("id").primaryKey(),
+  deviceId: integer("device_id").references(() => devices.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  name: varchar("name").notNull(),
+  agentType: varchar("agent_type").notNull(), // software_installer, security_monitor, bug_fixer, system_optimizer
+  status: varchar("status").notNull().default("active"), // active, paused, offline
+  capabilities: jsonb("capabilities").notNull(), // List of what this agent can do
+  lastActivity: timestamp("last_activity"),
+  totalTasks: integer("total_tasks").default(0),
+  successfulTasks: integer("successful_tasks").default(0),
+  settings: jsonb("settings"), // Agent-specific configuration
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// AI Tasks table for tracking agent actions
+export const aiTasks = pgTable("ai_tasks", {
+  id: serial("id").primaryKey(),
+  agentId: integer("agent_id").references(() => aiAgents.id).notNull(),
+  deviceId: integer("device_id").references(() => devices.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  taskType: varchar("task_type").notNull(), // install_software, fix_bug, block_intrusion, optimize_system
+  priority: varchar("priority").notNull().default("medium"), // low, medium, high, critical
+  status: varchar("status").notNull().default("pending"), // pending, in_progress, completed, failed
+  description: text("description").notNull(),
+  targetSoftware: varchar("target_software"), // Software being installed/fixed
+  threatDetails: jsonb("threat_details"), // Security threat information
+  progress: integer("progress").default(0), // 0-100 percentage
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  errorMessage: text("error_message"),
+  logs: text("logs"),
+  result: jsonb("result"), // Task outcome details
+  notificationSent: boolean("notification_sent").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// AI Notifications table for important alerts
+export const aiNotifications = pgTable("ai_notifications", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  deviceId: integer("device_id").references(() => devices.id),
+  agentId: integer("agent_id").references(() => aiAgents.id),
+  taskId: integer("task_id").references(() => aiTasks.id),
+  type: varchar("type").notNull(), // security_alert, task_completed, system_issue, optimization_suggestion
+  severity: varchar("severity").notNull(), // info, warning, error, critical
+  title: varchar("title").notNull(),
+  message: text("message").notNull(),
+  actionRequired: boolean("action_required").default(false),
+  isRead: boolean("is_read").default(false),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   devices: many(devices),
   configurations: many(configurations),
   activities: many(activities),
+  aiAgents: many(aiAgents),
+  aiTasks: many(aiTasks),
+  aiNotifications: many(aiNotifications),
 }));
 
 export const devicesRelations = relations(devices, ({ one, many }) => ({
@@ -126,6 +185,9 @@ export const devicesRelations = relations(devices, ({ one, many }) => ({
   }),
   deployments: many(deployments),
   activities: many(activities),
+  aiAgents: many(aiAgents),
+  aiTasks: many(aiTasks),
+  aiNotifications: many(aiNotifications),
 }));
 
 export const configurationsRelations = relations(configurations, ({ one, many }) => ({
@@ -137,11 +199,6 @@ export const configurationsRelations = relations(configurations, ({ one, many })
     fields: [configurations.authorId],
     references: [users.id],
   }),
-  parentConfig: one(configurations, {
-    fields: [configurations.parentConfigId],
-    references: [configurations.id],
-  }),
-  childConfigs: many(configurations),
   deployments: many(deployments),
   activities: many(activities),
 }));
@@ -169,6 +226,54 @@ export const activitiesRelations = relations(activities, ({ one }) => ({
   configuration: one(configurations, {
     fields: [activities.configurationId],
     references: [configurations.id],
+  }),
+}));
+
+export const aiAgentsRelations = relations(aiAgents, ({ one, many }) => ({
+  user: one(users, {
+    fields: [aiAgents.userId],
+    references: [users.id],
+  }),
+  device: one(devices, {
+    fields: [aiAgents.deviceId],
+    references: [devices.id],
+  }),
+  tasks: many(aiTasks),
+  notifications: many(aiNotifications),
+}));
+
+export const aiTasksRelations = relations(aiTasks, ({ one, many }) => ({
+  user: one(users, {
+    fields: [aiTasks.userId],
+    references: [users.id],
+  }),
+  device: one(devices, {
+    fields: [aiTasks.deviceId],
+    references: [devices.id],
+  }),
+  agent: one(aiAgents, {
+    fields: [aiTasks.agentId],
+    references: [aiAgents.id],
+  }),
+  notifications: many(aiNotifications),
+}));
+
+export const aiNotificationsRelations = relations(aiNotifications, ({ one }) => ({
+  user: one(users, {
+    fields: [aiNotifications.userId],
+    references: [users.id],
+  }),
+  device: one(devices, {
+    fields: [aiNotifications.deviceId],
+    references: [devices.id],
+  }),
+  agent: one(aiAgents, {
+    fields: [aiNotifications.agentId],
+    references: [aiAgents.id],
+  }),
+  task: one(aiTasks, {
+    fields: [aiNotifications.taskId],
+    references: [aiTasks.id],
   }),
 }));
 
@@ -201,6 +306,22 @@ export const insertActivitySchema = createInsertSchema(activities).omit({
   createdAt: true,
 });
 
+export const insertAiAgentSchema = createInsertSchema(aiAgents).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAiTaskSchema = createInsertSchema(aiTasks).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAiNotificationSchema = createInsertSchema(aiNotifications).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -214,3 +335,9 @@ export type Deployment = typeof deployments.$inferSelect;
 export type InsertDeployment = z.infer<typeof insertDeploymentSchema>;
 export type Activity = typeof activities.$inferSelect;
 export type InsertActivity = z.infer<typeof insertActivitySchema>;
+export type AiAgent = typeof aiAgents.$inferSelect;
+export type InsertAiAgent = z.infer<typeof insertAiAgentSchema>;
+export type AiTask = typeof aiTasks.$inferSelect;
+export type InsertAiTask = z.infer<typeof insertAiTaskSchema>;
+export type AiNotification = typeof aiNotifications.$inferSelect;
+export type InsertAiNotification = z.infer<typeof insertAiNotificationSchema>;
