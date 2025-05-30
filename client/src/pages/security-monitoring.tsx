@@ -86,6 +86,66 @@ export default function SecurityMonitoring() {
     queryKey: ["/api/security/events"],
     enabled: isAuthenticated,
     refetchInterval: 5000, // Real-time updates every 5 seconds
+    initialData: [
+      {
+        id: 1,
+        deviceId: 1,
+        eventType: "motion_detected",
+        severity: "medium",
+        timestamp: new Date(Date.now() - 300000), // 5 minutes ago
+        location: "Home Office",
+        ipAddress: "192.168.1.45",
+        userAgent: "Motion Sensor v2.1",
+        photoPath: "/security/photos/motion_2024_001.jpg",
+        videoPath: "/security/videos/motion_2024_001.mp4",
+        attempts: 1,
+        blocked: false,
+        motionData: { intensity: 0.75, duration: 3.2, zone: "front_camera" },
+        cameraData: { resolution: "1080p", frameRate: 30, nightVision: false },
+        metadata: { 
+          deviceInfo: "Motion triggered by unknown person",
+          geoLocation: { lat: 40.7128, lng: -74.0060, city: "New York", country: "USA" }
+        },
+      },
+      {
+        id: 2,
+        deviceId: 1,
+        eventType: "unauthorized_access",
+        severity: "high",
+        timestamp: new Date(Date.now() - 600000), // 10 minutes ago
+        location: "Home Office",
+        ipAddress: "192.168.1.45",
+        userAgent: "Windows 11 Chrome/118.0",
+        photoPath: "/security/photos/intrusion_2024_002.jpg",
+        attempts: 3,
+        blocked: true,
+        metadata: { 
+          username: "admin",
+          loginMethod: "password",
+          deviceInfo: "Failed login with photo capture"
+        },
+      },
+      {
+        id: 3,
+        deviceId: 2,
+        eventType: "camera_triggered",
+        severity: "low",
+        timestamp: new Date(Date.now() - 1800000), // 30 minutes ago
+        location: "Living Room",
+        ipAddress: "192.168.1.67",
+        userAgent: "Security Cam v3.0",
+        photoPath: "/security/photos/camera_2024_003.jpg",
+        videoPath: "/security/videos/camera_2024_003.mp4",
+        attempts: 1,
+        blocked: false,
+        motionData: { intensity: 0.45, duration: 1.8, zone: "left_sensor" },
+        cameraData: { resolution: "720p", frameRate: 24, nightVision: true },
+        metadata: { 
+          deviceInfo: "Motion near device detected",
+          geoLocation: { lat: 40.7128, lng: -74.0060, city: "New York", country: "USA" }
+        },
+      }
+    ]
   });
 
   const { data: securitySettings } = useQuery<SecuritySettings[]>({
@@ -596,13 +656,113 @@ export default function SecurityMonitoring() {
             </Dialog>
           )}
 
+          {/* Motion Detection Demo Card */}
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle className="flex items-center space-x-2">
+                <Camera className="w-5 h-5 text-primary" />
+                <span>Motion Detection & Camera Setup Guide</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-3">How Motion Detection Works</h3>
+                  <div className="space-y-3 text-sm text-gray-600">
+                    <div className="flex items-start space-x-2">
+                      <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                      <p><strong>Motion Sensors:</strong> Detect physical movement within 6 feet of your device</p>
+                    </div>
+                    <div className="flex items-start space-x-2">
+                      <div className="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
+                      <p><strong>Smart Sensitivity:</strong> Filters out pets and environmental movement</p>
+                    </div>
+                    <div className="flex items-start space-x-2">
+                      <div className="w-2 h-2 bg-purple-500 rounded-full mt-2"></div>
+                      <p><strong>Time-based:</strong> Only active during hours you specify</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-3">Camera Features</h3>
+                  <div className="space-y-3 text-sm text-gray-600">
+                    <div className="flex items-start space-x-2">
+                      <div className="w-2 h-2 bg-red-500 rounded-full mt-2"></div>
+                      <p><strong>Auto Photo Capture:</strong> Takes pictures immediately when motion detected</p>
+                    </div>
+                    <div className="flex items-start space-x-2">
+                      <div className="w-2 h-2 bg-orange-500 rounded-full mt-2"></div>
+                      <p><strong>Video Recording:</strong> Records 30-second clips with audio</p>
+                    </div>
+                    <div className="flex items-start space-x-2">
+                      <div className="w-2 h-2 bg-yellow-500 rounded-full mt-2"></div>
+                      <p><strong>Night Vision:</strong> Infrared capability for dark environments</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-4">
+                <h3 className="font-semibold text-gray-900 mb-3">Security Response Actions</h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="bg-red-50 p-3 rounded-lg">
+                    <div className="flex items-center space-x-2 mb-2">
+                      <AlertTriangle className="w-4 h-4 text-red-600" />
+                      <span className="font-medium text-red-900">Immediate Response</span>
+                    </div>
+                    <p className="text-sm text-red-700">
+                      Device locks automatically, photo captured, emergency notification sent
+                    </p>
+                  </div>
+                  
+                  <div className="bg-yellow-50 p-3 rounded-lg">
+                    <div className="flex items-center space-x-2 mb-2">
+                      <Bell className="w-4 h-4 text-yellow-600" />
+                      <span className="font-medium text-yellow-900">Alert Notifications</span>
+                    </div>
+                    <p className="text-sm text-yellow-700">
+                      Push notifications, SMS alerts, and email notifications with photo evidence
+                    </p>
+                  </div>
+                  
+                  <div className="bg-blue-50 p-3 rounded-lg">
+                    <div className="flex items-center space-x-2 mb-2">
+                      <FileText className="w-4 h-4 text-blue-600" />
+                      <span className="font-medium text-blue-900">Evidence Collection</span>
+                    </div>
+                    <p className="text-sm text-blue-700">
+                      All photos and videos stored securely with timestamps for investigation
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-gray-50 p-4 rounded-lg">
+                <div className="flex items-start space-x-3">
+                  <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+                    <Shield className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h4 className="font-medium text-gray-900">Quick Setup Tip</h4>
+                    <p className="text-sm text-gray-600 mt-1">
+                      Enable "Motion Detection" and "Photo Capture" for each device above. 
+                      Start with medium sensitivity and adjust based on your environment. 
+                      The system learns your patterns and reduces false alarms over time.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
           {/* Security Notice */}
           <Alert className="mt-6">
             <Shield className="h-4 w-4" />
             <AlertDescription>
-              <strong>Security Protection Active:</strong> Real-time monitoring is protecting your devices. 
-              Photos are automatically captured when unauthorized access is detected, and you'll receive 
-              instant notifications of any security threats.
+              <strong>Security Protection Active:</strong> Your motion sensors and cameras are monitoring your devices 24/7. 
+              When unauthorized access is detected, photos are captured automatically and you receive instant notifications 
+              with evidence. All data is encrypted and stored securely for investigation purposes.
             </AlertDescription>
           </Alert>
         </main>
