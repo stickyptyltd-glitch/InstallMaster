@@ -57,21 +57,29 @@ function Router() {
   );
 }
 
-function App() {
+function AppContent() {
   const [globalVoiceVisible, setGlobalVoiceVisible] = useState(false);
   const { isAuthenticated } = useAuth();
 
   return (
+    <>
+      <Toaster />
+      <Router />
+      {isAuthenticated && (
+        <GlobalVoiceControl 
+          isVisible={globalVoiceVisible} 
+          onToggle={() => setGlobalVoiceVisible(!globalVoiceVisible)} 
+        />
+      )}
+    </>
+  );
+}
+
+function App() {
+  return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster />
-        <Router />
-        {isAuthenticated && (
-          <GlobalVoiceControl 
-            isVisible={globalVoiceVisible} 
-            onToggle={() => setGlobalVoiceVisible(!globalVoiceVisible)} 
-          />
-        )}
+        <AppContent />
       </TooltipProvider>
     </QueryClientProvider>
   );
