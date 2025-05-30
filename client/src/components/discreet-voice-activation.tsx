@@ -26,6 +26,13 @@ interface DiscreetSettings {
   sensitivityLevel: number;
   confidenceThreshold: number;
   steealthMode: boolean;
+  wakePhraseThreshold: number;
+  batteryAwareMode: boolean;
+  proximityActivation: boolean;
+  networkSyncPriority: 'low' | 'medium' | 'high';
+  deviceSpecificSettings: boolean;
+  autoAdjustSensitivity: boolean;
+  emergencyOverride: boolean;
 }
 
 interface VoiceSession {
@@ -47,7 +54,14 @@ export default function DiscreetVoiceActivation() {
     lowPowerMode: true,
     sensitivityLevel: 70,
     confidenceThreshold: 85,
-    steealthMode: true
+    steealthMode: true,
+    wakePhraseThreshold: 75,
+    batteryAwareMode: true,
+    proximityActivation: true,
+    networkSyncPriority: 'medium',
+    deviceSpecificSettings: true,
+    autoAdjustSensitivity: true,
+    emergencyOverride: true
   });
   
   const [activeSessions, setActiveSessions] = useState<VoiceSession[]>([]);
@@ -312,7 +326,142 @@ export default function DiscreetVoiceActivation() {
               className="w-full"
             />
           </div>
+
+          <div className="space-y-2">
+            <div className="flex justify-between">
+              <label className="text-sm">Wake Phrase Threshold</label>
+              <span className="text-xs text-gray-500">{settings.wakePhraseThreshold}%</span>
+            </div>
+            <Slider
+              value={[settings.wakePhraseThreshold]}
+              onValueChange={([value]) => updateSettings('wakePhraseThreshold', value)}
+              max={100}
+              min={50}
+              step={5}
+              className="w-full"
+            />
+          </div>
         </div>
+
+        {/* Advanced Power & Performance */}
+        <div className="space-y-4">
+          <h4 className="font-medium text-sm">Power & Performance</h4>
+          
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <label className="text-sm">Battery Aware Mode</label>
+              <p className="text-xs text-gray-500">Adjust performance based on battery level</p>
+            </div>
+            <Switch
+              checked={settings.batteryAwareMode}
+              onCheckedChange={(checked) => updateSettings('batteryAwareMode', checked)}
+            />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <label className="text-sm">Auto Adjust Sensitivity</label>
+              <p className="text-xs text-gray-500">Automatically tune based on environment</p>
+            </div>
+            <Switch
+              checked={settings.autoAdjustSensitivity}
+              onCheckedChange={(checked) => updateSettings('autoAdjustSensitivity', checked)}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Network Sync Priority</label>
+            <select 
+              value={settings.networkSyncPriority} 
+              onChange={(e) => updateSettings('networkSyncPriority', e.target.value)}
+              className="w-full px-2 py-1 border rounded text-sm"
+            >
+              <option value="low">Low - Minimal network usage</option>
+              <option value="medium">Medium - Balanced performance</option>
+              <option value="high">High - Real-time synchronization</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Device-Specific Settings */}
+        <div className="space-y-4">
+          <h4 className="font-medium text-sm">Device Management</h4>
+          
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <label className="text-sm">Device Specific Settings</label>
+              <p className="text-xs text-gray-500">Different thresholds per device type</p>
+            </div>
+            <Switch
+              checked={settings.deviceSpecificSettings}
+              onCheckedChange={(checked) => updateSettings('deviceSpecificSettings', checked)}
+            />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <label className="text-sm">Proximity Activation</label>
+              <p className="text-xs text-gray-500">Only respond when physically near device</p>
+            </div>
+            <Switch
+              checked={settings.proximityActivation}
+              onCheckedChange={(checked) => updateSettings('proximityActivation', checked)}
+            />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <label className="text-sm">Emergency Override</label>
+              <p className="text-xs text-gray-500">Allow emergency commands in stealth mode</p>
+            </div>
+            <Switch
+              checked={settings.emergencyOverride}
+              onCheckedChange={(checked) => updateSettings('emergencyOverride', checked)}
+            />
+          </div>
+        </div>
+
+        {/* Device Specific Thresholds */}
+        {settings.deviceSpecificSettings && (
+          <div className="space-y-4 border-t pt-4">
+            <h4 className="font-medium text-sm">Per-Device Configuration</h4>
+            
+            <div className="grid grid-cols-1 gap-3">
+              <div className="bg-gray-50 p-3 rounded">
+                <h5 className="text-sm font-medium mb-2">Mobile Devices (Phones/Tablets)</h5>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs">
+                    <span>Sensitivity</span>
+                    <span>80%</span>
+                  </div>
+                  <Slider value={[80]} max={100} min={10} step={5} className="w-full" />
+                </div>
+              </div>
+              
+              <div className="bg-gray-50 p-3 rounded">
+                <h5 className="text-sm font-medium mb-2">Computers (Desktop/Laptop)</h5>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs">
+                    <span>Sensitivity</span>
+                    <span>65%</span>
+                  </div>
+                  <Slider value={[65]} max={100} min={10} step={5} className="w-full" />
+                </div>
+              </div>
+              
+              <div className="bg-gray-50 p-3 rounded">
+                <h5 className="text-sm font-medium mb-2">Smart Speakers</h5>
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs">
+                    <span>Sensitivity</span>
+                    <span>90%</span>
+                  </div>
+                  <Slider value={[90]} max={100} min={10} step={5} className="w-full" />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Active Sessions */}
         {activeSessions.length > 0 && !settings.steealthMode && (
@@ -335,14 +484,120 @@ export default function DiscreetVoiceActivation() {
           </div>
         )}
 
+        {/* Quick Presets */}
+        <div className="space-y-4">
+          <h4 className="font-medium text-sm">Quick Configuration Presets</h4>
+          <div className="grid grid-cols-1 gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => {
+                setSettings({
+                  ...settings,
+                  steealthMode: true,
+                  visualIndicators: false,
+                  audioFeedback: false,
+                  hapticFeedback: false,
+                  sensitivityLevel: 85,
+                  confidenceThreshold: 90
+                });
+              }}
+              className="text-left justify-start"
+            >
+              <EyeOff className="w-4 h-4 mr-2" />
+              Maximum Stealth - Completely invisible operation
+            </Button>
+            
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => {
+                setSettings({
+                  ...settings,
+                  steealthMode: false,
+                  visualIndicators: true,
+                  audioFeedback: true,
+                  hapticFeedback: true,
+                  sensitivityLevel: 70,
+                  confidenceThreshold: 75
+                });
+              }}
+              className="text-left justify-start"
+            >
+              <Settings className="w-4 h-4 mr-2" />
+              Balanced - Moderate feedback with good performance
+            </Button>
+            
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => {
+                setSettings({
+                  ...settings,
+                  lowPowerMode: true,
+                  batteryAwareMode: true,
+                  sensitivityLevel: 60,
+                  networkSyncPriority: 'low'
+                });
+              }}
+              className="text-left justify-start"
+            >
+              <Zap className="w-4 h-4 mr-2" />
+              Power Saver - Minimal battery and CPU usage
+            </Button>
+            
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => {
+                setSettings({
+                  ...settings,
+                  sensitivityLevel: 90,
+                  confidenceThreshold: 95,
+                  proximityActivation: true,
+                  emergencyOverride: true
+                });
+              }}
+              className="text-left justify-start"
+            >
+              <Shield className="w-4 h-4 mr-2" />
+              High Security - Maximum authentication requirements
+            </Button>
+          </div>
+        </div>
+
+        {/* Environmental Adaptation */}
+        <div className="space-y-4">
+          <h4 className="font-medium text-sm">Environmental Adaptation</h4>
+          <div className="bg-gray-50 p-3 rounded text-sm space-y-2">
+            <div className="flex justify-between">
+              <span>Current Environment</span>
+              <Badge variant="secondary">Office - Quiet</Badge>
+            </div>
+            <div className="flex justify-between">
+              <span>Noise Level Detection</span>
+              <span className="text-green-600">Active</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Auto Sensitivity Adjustment</span>
+              <span className="text-green-600">Enabled</span>
+            </div>
+            <div className="text-xs text-gray-600 mt-2">
+              System automatically adjusts sensitivity based on ambient noise, time of day, and usage patterns for optimal discreet operation.
+            </div>
+          </div>
+        </div>
+
         {/* Wake Phrases */}
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-          <h5 className="font-medium text-blue-900 mb-2 text-sm">Discreet Activation</h5>
+          <h5 className="font-medium text-blue-900 mb-2 text-sm">Discreet Activation Commands</h5>
           <div className="text-xs text-blue-700 space-y-1">
             <p>• "Hey Sticky" - Standard activation</p>
             <p>• "Sticky activate" - Background mode activation</p>
+            <p>• "Sticky emergency" - Override stealth mode (if enabled)</p>
             <p>• Works silently without interrupting device usage</p>
             <p>• Commands processed with minimal system impact</p>
+            <p>• Automatic handoff between devices in range</p>
           </div>
         </div>
 
