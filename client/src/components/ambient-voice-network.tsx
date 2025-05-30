@@ -106,7 +106,7 @@ export default function AmbientVoiceNetwork({
 
   const setupWebSocketConnection = () => {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws/voice-network`;
+    const wsUrl = `${protocol}//${window.location.host}/ws/voice`;
     
     webSocketRef.current = new WebSocket(wsUrl);
     

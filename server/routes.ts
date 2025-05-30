@@ -517,7 +517,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // WebSocket setup for real-time updates and ambient voice network
   const httpServer = createServer(app);
-  const wss = new WebSocketServer({ server: httpServer });
+  const wss = new WebSocketServer({ server: httpServer, path: "/ws/voice" });
 
   const clients = new Set<WebSocket>();
   const connectedDevices = new Map<string, { ws: WebSocket, deviceInfo: any }>();
