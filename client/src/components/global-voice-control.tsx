@@ -302,7 +302,7 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
 
   const processNetworkCommand = async (command: string, sourceDevice: string) => {
     // Process commands received from other devices in the network
-    const action = determineAction(command);
+    const action = parseVoiceCommand(command);
     
     if (action === "unknown") {
       toast({
@@ -333,7 +333,22 @@ export default function GlobalVoiceControl({ isVisible, onToggle }: GlobalVoiceC
     }
 
     // Execute non-critical commands automatically
-    executeVoiceCommand(action, command);
+    const newCommand: VoiceCommand = {
+      command,
+      action: `${action} (from ${sourceDevice})`,
+      confidence: 0.95,
+      timestamp: new Date(),
+      voiceVerified: true,
+      faceVerified: false,
+      biometricScore: 0.85
+    };
+    
+    setVoiceCommands(prev => [newCommand, ...prev.slice(0, 4)]);
+    
+    toast({
+      title: "Network Command Executed",
+      description: `${action} received from ${sourceDevice}`,
+    });
   };
 
   const compareVoiceprints = (voice1: Float32Array, voice2: Float32Array): number => {

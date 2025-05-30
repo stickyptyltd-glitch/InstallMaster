@@ -515,29 +515,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // WebSocket setup for real-time updates
+  // WebSocket setup for real-time updates and ambient voice network
   const httpServer = createServer(app);
-  const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
+  const wss = new WebSocketServer({ server: httpServer });
 
   const clients = new Set<WebSocket>();
+  const connectedDevices = new Map<string, { ws: WebSocket, deviceInfo: any }>();
 
-  wss.on("connection", (ws) => {
+  wss.on('connection', (ws: WebSocket) => {
     clients.add(ws);
-    console.log("Client connected to WebSocket");
-
-    ws.on("close", () => {
-      clients.delete(ws);
-      console.log("Client disconnected from WebSocket");
+    console.log('Client connected to WebSocket');
+    
+    ws.on('message', (data: Buffer) => {
+      try {
+        const message = JSON.parse(data.toString());
+        if (message.type && message.type.startsWith('voice_')) {
+          handleVoiceNetworkMessage(ws, message);
+        }
+      } catch (error) {
+        console.error('Invalid message format:', error);
+      }
     });
 
-    ws.on("error", (error) => {
-      console.error("WebSocket error:", error);
+    ws.on('close', () => {
+      clients.delete(ws);
+      // Remove device from connected list
+      const deviceToRemove = Array.from(connectedDevices.entries()).find(([_, info]) => info.ws === ws);
+      if (deviceToRemove) {
+        const [deviceId] = deviceToRemove;
+        connectedDevices.delete(deviceId);
+        broadcastDeviceStatus(deviceId, 'offline');
+      }
+      console.log('Client disconnected from WebSocket');
+    });
+
+    ws.on('error', (error) => {
+      console.error('WebSocket error:', error);
       clients.delete(ws);
     });
   });
 
   // Function to broadcast device status updates
-  function broadcastDeviceStatus(deviceId: number, status: string) {
+  function broadcastDeviceStatus(deviceId: number | string, status: string) {
     const message = JSON.stringify({
       type: "device_status_update",
       deviceId,
@@ -549,6 +568,102 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (client.readyState === WebSocket.OPEN) {
         client.send(message);
       }
+    });
+  }
+
+  function handleVoiceNetworkMessage(ws: WebSocket, message: any) {
+    switch (message.type) {
+      case 'register_device':
+        connectedDevices.set(message.deviceId, {
+          ws,
+          deviceInfo: {
+            id: message.deviceId,
+            type: message.deviceType,
+            capabilities: message.capabilities,
+            lastSeen: new Date(),
+            location: message.location || 'Unknown'
+          }
+        });
+        broadcastDeviceList();
+        break;
+
+      case 'voice_command':
+        // Relay command to all connected devices for distributed processing
+        broadcastToOthers(ws, {
+          type: 'voice_command',
+          command: message.command,
+          sourceDevice: message.sourceDevice,
+          timestamp: message.timestamp,
+          requiresProcessing: message.requiresProcessing
+        });
+        break;
+
+      case 'wake_phrase_detected':
+        // Notify all devices about wake phrase detection
+        broadcastToAll({
+          type: 'wake_phrase_detected',
+          deviceId: message.deviceId,
+          timestamp: message.timestamp
+        });
+        break;
+
+      case 'ambient_audio_stream':
+        // Relay audio data for ambient listening
+        broadcastToOthers(ws, {
+          type: 'ambient_audio_stream',
+          audioData: message.audioData,
+          sourceDevice: message.sourceDevice,
+          signalStrength: message.signalStrength,
+          timestamp: message.timestamp
+        });
+        break;
+
+      case 'proximity_ping':
+        // Handle proximity detection between devices
+        const response = {
+          type: 'proximity_response',
+          targetDevice: message.sourceDevice,
+          signalStrength: Math.random() * 100, // Simulate signal strength
+          timestamp: new Date().toISOString()
+        };
+        ws.send(JSON.stringify(response));
+        break;
+
+      case 'device_status_update':
+        broadcastToOthers(ws, {
+          type: 'device_status_update',
+          deviceId: message.deviceId,
+          status: message.status,
+          timestamp: new Date().toISOString()
+        });
+        break;
+    }
+  }
+
+  function broadcastToAll(message: any) {
+    const messageStr = JSON.stringify(message);
+    connectedDevices.forEach(({ ws }) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(messageStr);
+      }
+    });
+  }
+
+  function broadcastToOthers(senderWs: WebSocket, message: any) {
+    const messageStr = JSON.stringify(message);
+    connectedDevices.forEach(({ ws }) => {
+      if (ws !== senderWs && ws.readyState === WebSocket.OPEN) {
+        ws.send(messageStr);
+      }
+    });
+  }
+
+  function broadcastDeviceList() {
+    const deviceList = Array.from(connectedDevices.values()).map(info => info.deviceInfo);
+    broadcastToAll({
+      type: 'device_list_update',
+      devices: deviceList,
+      timestamp: new Date().toISOString()
     });
   }
 
