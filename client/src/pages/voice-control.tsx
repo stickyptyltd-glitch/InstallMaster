@@ -205,10 +205,37 @@ export default function VoiceControl() {
     }
     
     if (matchedCommand && devices) {
+      // Show confirmation dialog for all voice commands
+      const confirmed = window.confirm(
+        `🎤 Voice Command Confirmation\n\n` +
+        `Command Recognized: "${transcript}"\n` +
+        `Action: ${action}\n\n` +
+        `This will affect ${devices.length} device(s).\n\n` +
+        `Click OK to execute or Cancel to abort this command.`
+      );
+      
+      if (!confirmed) {
+        const cancelledCommand: VoiceCommand = {
+          command: transcript,
+          action: `${action} (Cancelled)`,
+          confidence: 0.95,
+          timestamp: new Date(),
+        };
+        
+        setVoiceCommands(prev => [cancelledCommand, ...prev.slice(0, 9)]);
+        
+        toast({
+          title: "Voice Command Cancelled",
+          description: "Command was cancelled for security",
+          variant: "default",
+        });
+        return;
+      }
+
       const newCommand: VoiceCommand = {
         command: transcript,
         action,
-        confidence: 0.95, // In real implementation, this would come from voice recognition
+        confidence: 0.95,
         timestamp: new Date(),
       };
       
