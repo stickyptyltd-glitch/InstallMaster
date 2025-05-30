@@ -10,7 +10,11 @@ import {
   Satellite, 
   Settings,
   User,
-  MoreVertical
+  MoreVertical,
+  Mic,
+  Users,
+  Bot,
+  Bell
 } from "lucide-react";
 
 export default function Sidebar() {

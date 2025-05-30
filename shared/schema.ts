@@ -168,6 +168,61 @@ export const aiNotifications = pgTable("ai_notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Team collaboration table
+export const teams = pgTable("teams", {
+  id: serial("id").primaryKey(),
+  name: varchar("name").notNull(),
+  description: text("description"),
+  ownerId: varchar("owner_id").references(() => users.id).notNull(),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Team members table
+export const teamMembers = pgTable("team_members", {
+  id: serial("id").primaryKey(),
+  teamId: integer("team_id").references(() => teams.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  role: varchar("role").notNull().default("member"), // owner, admin, member, viewer
+  permissions: jsonb("permissions"), // Custom permissions array
+  joinedAt: timestamp("joined_at").defaultNow(),
+});
+
+// Investigation cases table for security incidents
+export const investigations = pgTable("investigations", {
+  id: serial("id").primaryKey(),
+  caseNumber: varchar("case_number").notNull().unique(),
+  title: varchar("title").notNull(),
+  description: text("description"),
+  severity: varchar("severity").notNull(), // low, medium, high, critical
+  status: varchar("status").notNull().default("open"), // open, investigating, resolved, closed
+  assigneeId: varchar("assignee_id").references(() => users.id),
+  teamId: integer("team_id").references(() => teams.id),
+  deviceId: integer("device_id").references(() => devices.id),
+  incidentType: varchar("incident_type").notNull(), // security_breach, malware, unauthorized_access, data_loss
+  evidenceCount: integer("evidence_count").default(0),
+  findings: text("findings"),
+  resolution: text("resolution"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  closedAt: timestamp("closed_at"),
+});
+
+// Evidence collection table
+export const evidence = pgTable("evidence", {
+  id: serial("id").primaryKey(),
+  investigationId: integer("investigation_id").references(() => investigations.id).notNull(),
+  collectedBy: varchar("collected_by").references(() => users.id).notNull(),
+  evidenceType: varchar("evidence_type").notNull(), // log_file, screenshot, network_trace, file_hash, memory_dump
+  description: text("description").notNull(),
+  filePath: varchar("file_path"),
+  fileHash: varchar("file_hash"),
+  metadata: jsonb("metadata"), // File size, timestamps, etc.
+  isSecure: boolean("is_secure").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   devices: many(devices),
@@ -176,6 +231,10 @@ export const usersRelations = relations(users, ({ many }) => ({
   aiAgents: many(aiAgents),
   aiTasks: many(aiTasks),
   aiNotifications: many(aiNotifications),
+  ownedTeams: many(teams),
+  teamMemberships: many(teamMembers),
+  assignedInvestigations: many(investigations),
+  collectedEvidence: many(evidence),
 }));
 
 export const devicesRelations = relations(devices, ({ one, many }) => ({
@@ -277,6 +336,53 @@ export const aiNotificationsRelations = relations(aiNotifications, ({ one }) => 
   }),
 }));
 
+export const teamsRelations = relations(teams, ({ one, many }) => ({
+  owner: one(users, {
+    fields: [teams.ownerId],
+    references: [users.id],
+  }),
+  members: many(teamMembers),
+  investigations: many(investigations),
+}));
+
+export const teamMembersRelations = relations(teamMembers, ({ one }) => ({
+  team: one(teams, {
+    fields: [teamMembers.teamId],
+    references: [teams.id],
+  }),
+  user: one(users, {
+    fields: [teamMembers.userId],
+    references: [users.id],
+  }),
+}));
+
+export const investigationsRelations = relations(investigations, ({ one, many }) => ({
+  assignee: one(users, {
+    fields: [investigations.assigneeId],
+    references: [users.id],
+  }),
+  team: one(teams, {
+    fields: [investigations.teamId],
+    references: [teams.id],
+  }),
+  device: one(devices, {
+    fields: [investigations.deviceId],
+    references: [devices.id],
+  }),
+  evidence: many(evidence),
+}));
+
+export const evidenceRelations = relations(evidence, ({ one }) => ({
+  investigation: one(investigations, {
+    fields: [evidence.investigationId],
+    references: [investigations.id],
+  }),
+  collector: one(users, {
+    fields: [evidence.collectedBy],
+    references: [users.id],
+  }),
+}));
+
 // Insert schemas
 export const insertDeviceSchema = createInsertSchema(devices).omit({
   id: true,
@@ -322,6 +428,30 @@ export const insertAiNotificationSchema = createInsertSchema(aiNotifications).om
   createdAt: true,
 });
 
+export const insertTeamSchema = createInsertSchema(teams).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTeamMemberSchema = createInsertSchema(teamMembers).omit({
+  id: true,
+  joinedAt: true,
+});
+
+export const insertInvestigationSchema = createInsertSchema(investigations).omit({
+  id: true,
+  caseNumber: true,
+  createdAt: true,
+  updatedAt: true,
+  closedAt: true,
+});
+
+export const insertEvidenceSchema = createInsertSchema(evidence).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -341,3 +471,11 @@ export type AiTask = typeof aiTasks.$inferSelect;
 export type InsertAiTask = z.infer<typeof insertAiTaskSchema>;
 export type AiNotification = typeof aiNotifications.$inferSelect;
 export type InsertAiNotification = z.infer<typeof insertAiNotificationSchema>;
+export type Team = typeof teams.$inferSelect;
+export type InsertTeam = z.infer<typeof insertTeamSchema>;
+export type TeamMember = typeof teamMembers.$inferSelect;
+export type InsertTeamMember = z.infer<typeof insertTeamMemberSchema>;
+export type Investigation = typeof investigations.$inferSelect;
+export type InsertInvestigation = z.infer<typeof insertInvestigationSchema>;
+export type Evidence = typeof evidence.$inferSelect;
+export type InsertEvidence = z.infer<typeof insertEvidenceSchema>;
