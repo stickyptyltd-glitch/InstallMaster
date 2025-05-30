@@ -319,7 +319,7 @@ export default function AiNotifications() {
                                 <div className="flex items-center space-x-4 text-sm text-gray-500">
                                   <div className="flex items-center space-x-1">
                                     <Clock className="w-4 h-4" />
-                                    <span>{formatTimeAgo(notification.createdAt)}</span>
+                                    <span>{notification.createdAt ? formatTimeAgo(new Date(notification.createdAt).toISOString()) : 'Unknown'}</span>
                                   </div>
                                   {notification.actionRequired && (
                                     <Badge variant="outline" className="text-orange-700 border-orange-300">
@@ -337,7 +337,7 @@ export default function AiNotifications() {
                                   onClick={() => markAsReadMutation.mutate(notification.id)}
                                   disabled={markAsReadMutation.isPending}
                                 >
-                                  <MarkAsUnreadIcon className="w-4 h-4" />
+                                  <Mail className="w-4 h-4" />
                                 </Button>
                               )}
                               <Button

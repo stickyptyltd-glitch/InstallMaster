@@ -74,6 +74,26 @@ export interface IStorage {
     packages: number;
     pendingDeployments: number;
   }>;
+
+  // AI Agent operations
+  getAiAgents(userId: string): Promise<AiAgent[]>;
+  getAiAgent(id: number): Promise<AiAgent | undefined>;
+  createAiAgent(agent: InsertAiAgent): Promise<AiAgent>;
+  updateAiAgent(id: number, updates: Partial<InsertAiAgent>): Promise<AiAgent>;
+  deleteAiAgent(id: number): Promise<void>;
+
+  // AI Task operations
+  getAiTasks(userId: string): Promise<AiTask[]>;
+  getAiTask(id: number): Promise<AiTask | undefined>;
+  createAiTask(task: InsertAiTask): Promise<AiTask>;
+  updateAiTask(id: number, updates: Partial<InsertAiTask>): Promise<AiTask>;
+
+  // AI Notification operations
+  getAiNotifications(userId: string): Promise<AiNotification[]>;
+  getAiNotification(id: number): Promise<AiNotification | undefined>;
+  createAiNotification(notification: InsertAiNotification): Promise<AiNotification>;
+  updateAiNotification(id: number, updates: Partial<InsertAiNotification>): Promise<AiNotification>;
+  deleteAiNotification(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -284,6 +304,86 @@ export class DatabaseStorage implements IStorage {
       packages: packagesResult.count,
       pendingDeployments: pendingDeploymentsResult.count,
     };
+  }
+
+  // AI Agent operations
+  async getAiAgents(userId: string): Promise<AiAgent[]> {
+    return await db.select().from(aiAgents).where(eq(aiAgents.userId, userId)).orderBy(desc(aiAgents.createdAt));
+  }
+
+  async getAiAgent(id: number): Promise<AiAgent | undefined> {
+    const [agent] = await db.select().from(aiAgents).where(eq(aiAgents.id, id));
+    return agent;
+  }
+
+  async createAiAgent(agent: InsertAiAgent): Promise<AiAgent> {
+    const [newAgent] = await db.insert(aiAgents).values(agent).returning();
+    return newAgent;
+  }
+
+  async updateAiAgent(id: number, updates: Partial<InsertAiAgent>): Promise<AiAgent> {
+    const [updatedAgent] = await db
+      .update(aiAgents)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(aiAgents.id, id))
+      .returning();
+    return updatedAgent;
+  }
+
+  async deleteAiAgent(id: number): Promise<void> {
+    await db.delete(aiAgents).where(eq(aiAgents.id, id));
+  }
+
+  // AI Task operations
+  async getAiTasks(userId: string): Promise<AiTask[]> {
+    return await db.select().from(aiTasks).where(eq(aiTasks.userId, userId)).orderBy(desc(aiTasks.createdAt));
+  }
+
+  async getAiTask(id: number): Promise<AiTask | undefined> {
+    const [task] = await db.select().from(aiTasks).where(eq(aiTasks.id, id));
+    return task;
+  }
+
+  async createAiTask(task: InsertAiTask): Promise<AiTask> {
+    const [newTask] = await db.insert(aiTasks).values(task).returning();
+    return newTask;
+  }
+
+  async updateAiTask(id: number, updates: Partial<InsertAiTask>): Promise<AiTask> {
+    const [updatedTask] = await db
+      .update(aiTasks)
+      .set(updates)
+      .where(eq(aiTasks.id, id))
+      .returning();
+    return updatedTask;
+  }
+
+  // AI Notification operations
+  async getAiNotifications(userId: string): Promise<AiNotification[]> {
+    return await db.select().from(aiNotifications).where(eq(aiNotifications.userId, userId)).orderBy(desc(aiNotifications.createdAt));
+  }
+
+  async getAiNotification(id: number): Promise<AiNotification | undefined> {
+    const [notification] = await db.select().from(aiNotifications).where(eq(aiNotifications.id, id));
+    return notification;
+  }
+
+  async createAiNotification(notification: InsertAiNotification): Promise<AiNotification> {
+    const [newNotification] = await db.insert(aiNotifications).values(notification).returning();
+    return newNotification;
+  }
+
+  async updateAiNotification(id: number, updates: Partial<InsertAiNotification>): Promise<AiNotification> {
+    const [updatedNotification] = await db
+      .update(aiNotifications)
+      .set(updates)
+      .where(eq(aiNotifications.id, id))
+      .returning();
+    return updatedNotification;
+  }
+
+  async deleteAiNotification(id: number): Promise<void> {
+    await db.delete(aiNotifications).where(eq(aiNotifications.id, id));
   }
 }
 
