@@ -6,6 +6,7 @@ import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest } from "@/lib/queryClient";
 import Sidebar from "@/components/layout/sidebar";
 import Header from "@/components/layout/header";
+import NFCDevicePairing from "@/components/nfc-device-pairing";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -322,9 +323,14 @@ export default function Devices() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-              {devices?.map((device) => (
-                <Card key={device.id} className="hover:shadow-md transition-shadow">
+            <div className="space-y-6">
+              {/* Quick Device Pairing */}
+              <NFCDevicePairing />
+
+              {/* Existing Devices Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+                {devices?.map((device) => (
+                  <Card key={device.id} className="hover:shadow-md transition-shadow">
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-3">
@@ -390,6 +396,7 @@ export default function Devices() {
                   </CardContent>
                 </Card>
               ))}
+              </div>
             </div>
           )}
 
