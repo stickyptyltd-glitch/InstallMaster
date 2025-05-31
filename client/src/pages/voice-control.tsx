@@ -11,6 +11,7 @@ import DiscreetVoiceActivation from "@/components/discreet-voice-activation";
 import MultiDeviceAudio from "@/components/multi-device-audio";
 import AdminPrivileges from "@/components/admin-privileges";
 import SubsonicMapping from "@/components/subsonic-mapping";
+import GoogleDeviceIntegration from "@/components/google-device-integration";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -511,6 +512,11 @@ export default function VoiceControl() {
                 )}
               </CardContent>
             </Card>
+          </div>
+
+          {/* Google Device Integration */}
+          <div className="mt-6">
+            <GoogleDeviceIntegration />
           </div>
 
           {/* Subsonic Device Mapping */}
