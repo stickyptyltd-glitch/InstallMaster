@@ -83,7 +83,7 @@ export default function AdminPrivileges() {
       isGranted: false,
       isRequired: true,
       riskLevel: "high",
-      platforms: ["windows", "macos", "linux"]
+      platforms: ["windows", "macos", "linux", "android"]
     },
     {
       id: "process-control",
@@ -93,7 +93,7 @@ export default function AdminPrivileges() {
       isGranted: false,
       isRequired: false,
       riskLevel: "medium",
-      platforms: ["windows", "macos", "linux"]
+      platforms: ["windows", "macos", "linux", "android"]
     },
     {
       id: "network-admin",
@@ -103,7 +103,7 @@ export default function AdminPrivileges() {
       isGranted: false,
       isRequired: false,
       riskLevel: "medium",
-      platforms: ["windows", "macos", "linux"]
+      platforms: ["windows", "macos", "linux", "android"]
     },
     {
       id: "security-policy",
@@ -113,7 +113,27 @@ export default function AdminPrivileges() {
       isGranted: false,
       isRequired: true,
       riskLevel: "critical",
-      platforms: ["windows", "macos", "linux"]
+      platforms: ["windows", "macos", "linux", "android"]
+    },
+    {
+      id: "android-device-admin",
+      name: "Android Device Administrator",
+      description: "Access Android device admin features for remote management",
+      category: "system",
+      isGranted: false,
+      isRequired: true,
+      riskLevel: "high",
+      platforms: ["android"]
+    },
+    {
+      id: "android-accessibility",
+      name: "Android Accessibility Service",
+      description: "Control Android UI elements and automate interactions",
+      category: "system",
+      isGranted: false,
+      isRequired: true,
+      riskLevel: "high",
+      platforms: ["android"]
     }
   ]);
 
@@ -141,6 +161,54 @@ export default function AdminPrivileges() {
       hasAdminAccess: false,
       screenLockStatus: "locked",
       biometricEnabled: true,
+      lastAccessed: new Date(),
+      permissions: {
+        screenControl: false,
+        systemSettings: false,
+        networkConfig: false,
+        processControl: false,
+        fileSystemAccess: false
+      }
+    },
+    {
+      deviceId: "android-phone",
+      deviceName: "Samsung Galaxy S24",
+      platform: "Android",
+      hasAdminAccess: false,
+      screenLockStatus: "locked",
+      biometricEnabled: true,
+      lastAccessed: new Date(),
+      permissions: {
+        screenControl: false,
+        systemSettings: false,
+        networkConfig: false,
+        processControl: false,
+        fileSystemAccess: false
+      }
+    },
+    {
+      deviceId: "windows-pc",
+      deviceName: "Windows Desktop",
+      platform: "Windows",
+      hasAdminAccess: false,
+      screenLockStatus: "unlocked",
+      biometricEnabled: false,
+      lastAccessed: new Date(),
+      permissions: {
+        screenControl: false,
+        systemSettings: false,
+        networkConfig: false,
+        processControl: false,
+        fileSystemAccess: false
+      }
+    },
+    {
+      deviceId: "linux-server",
+      deviceName: "Ubuntu Server",
+      platform: "Linux",
+      hasAdminAccess: false,
+      screenLockStatus: "unlocked",
+      biometricEnabled: false,
       lastAccessed: new Date(),
       permissions: {
         screenControl: false,
