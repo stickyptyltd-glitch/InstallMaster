@@ -10,6 +10,7 @@ import HandoffDemo from "@/components/handoff-demo";
 import DiscreetVoiceActivation from "@/components/discreet-voice-activation";
 import MultiDeviceAudio from "@/components/multi-device-audio";
 import AdminPrivileges from "@/components/admin-privileges";
+import SubsonicMapping from "@/components/subsonic-mapping";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -510,6 +511,11 @@ export default function VoiceControl() {
                 )}
               </CardContent>
             </Card>
+          </div>
+
+          {/* Subsonic Device Mapping */}
+          <div className="mt-6">
+            <SubsonicMapping />
           </div>
 
           {/* Administrator Privileges */}
