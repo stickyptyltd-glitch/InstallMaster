@@ -8,6 +8,7 @@ import Sidebar from "@/components/layout/sidebar";
 import Header from "@/components/layout/header";
 import HandoffDemo from "@/components/handoff-demo";
 import DiscreetVoiceActivation from "@/components/discreet-voice-activation";
+import MultiDeviceAudio from "@/components/multi-device-audio";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -508,6 +509,11 @@ export default function VoiceControl() {
                 )}
               </CardContent>
             </Card>
+          </div>
+
+          {/* Multi-Device Audio Output */}
+          <div className="mt-6">
+            <MultiDeviceAudio />
           </div>
 
           {/* Discreet Voice Activation */}
