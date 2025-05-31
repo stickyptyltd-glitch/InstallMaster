@@ -9,6 +9,7 @@ import Header from "@/components/layout/header";
 import HandoffDemo from "@/components/handoff-demo";
 import DiscreetVoiceActivation from "@/components/discreet-voice-activation";
 import MultiDeviceAudio from "@/components/multi-device-audio";
+import AdminPrivileges from "@/components/admin-privileges";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -509,6 +510,11 @@ export default function VoiceControl() {
                 )}
               </CardContent>
             </Card>
+          </div>
+
+          {/* Administrator Privileges */}
+          <div className="mt-6">
+            <AdminPrivileges />
           </div>
 
           {/* Multi-Device Audio Output */}
