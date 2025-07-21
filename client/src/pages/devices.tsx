@@ -19,7 +19,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertDeviceSchema } from "@shared/schema";
 import { z } from "zod";
-import { Plus, Computer, Laptop, Server, Wifi, WifiOff, Clock, MoreVertical } from "lucide-react";
+import { Plus, Computer, Laptop, Server, Smartphone, Tablet, Wifi, WifiOff, Clock, MoreVertical } from "lucide-react";
 import type { Device } from "@shared/schema";
 
 const deviceFormSchema = insertDeviceSchema.extend({
@@ -157,6 +157,10 @@ export default function Devices() {
         return <Laptop className="w-5 h-5" />;
       case "linux":
         return <Server className="w-5 h-5" />;
+      case "android":
+        return <Smartphone className="w-5 h-5" />;
+      case "ios":
+        return <Tablet className="w-5 h-5" />;
       default:
         return <Computer className="w-5 h-5" />;
     }
@@ -250,6 +254,8 @@ export default function Devices() {
                                 <SelectItem value="windows">Windows</SelectItem>
                                 <SelectItem value="macos">macOS</SelectItem>
                                 <SelectItem value="linux">Linux</SelectItem>
+                                <SelectItem value="android">Android</SelectItem>
+                                <SelectItem value="ios">iOS</SelectItem>
                               </SelectContent>
                             </Select>
                             <FormMessage />
