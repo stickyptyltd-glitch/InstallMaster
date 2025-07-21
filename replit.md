@@ -119,3 +119,11 @@ Preferred communication style: Simple, everyday language.
 - **Enterprise Security**: Role-based access control and audit logging
 - **Voice-first Interface**: Hands-free device management with AI-powered command processing
 - **Multi-device Orchestration**: Coordinated actions across device fleets with rollback capabilities
+
+## Recent Changes
+
+### Security Updates (January 21, 2025)
+- **Security Fix**: Updated Vite from 5.4.14 to 5.4.19 to patch CVE-2025-30208
+  - **Impact**: Critical security vulnerability in build tool affecting file transformation and development server
+  - **Risk Mitigated**: Potential code injection during build processes and malicious file processing
+  - **Status**: ✓ Patched and verified working
