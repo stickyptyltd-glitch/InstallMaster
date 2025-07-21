@@ -9,6 +9,8 @@ import {
   insertPackageSchema,
   insertDeploymentSchema,
   insertActivitySchema,
+  insertInstallationAgentSchema,
+  insertInstallationJobSchema,
 } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -523,6 +525,138 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching voice profile:", error);
       res.status(500).json({ message: "Failed to fetch voice profile" });
+    }
+  });
+
+  // Installation Agent routes
+  app.get("/api/installation-agents", async (req: any, res) => {
+    try {
+      const userId = "demo-user-123";
+      const agents = await storage.getInstallationAgents(userId);
+      res.json(agents);
+    } catch (error) {
+      console.error("Error fetching installation agents:", error);
+      res.status(500).json({ message: "Failed to fetch installation agents" });
+    }
+  });
+
+  app.get("/api/installation-agents/:id", async (req: any, res) => {
+    try {
+      const agentId = req.params.id;
+      const agent = await storage.getInstallationAgent(agentId);
+      
+      if (!agent) {
+        return res.status(404).json({ message: "Installation agent not found" });
+      }
+
+      res.json(agent);
+    } catch (error) {
+      console.error("Error fetching installation agent:", error);
+      res.status(500).json({ message: "Failed to fetch installation agent" });
+    }
+  });
+
+  app.post("/api/installation-agents", async (req: any, res) => {
+    try {
+      const userId = "demo-user-123";
+      const agentData = insertInstallationAgentSchema.parse({
+        ...req.body,
+        id: `agent-${req.body.platform}-${Date.now()}`,
+        userId,
+      });
+
+      const agent = await storage.createInstallationAgent(agentData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId,
+        type: "agent_created",
+        description: `Installation agent ${agent.name} was created for ${agent.platform}`,
+      });
+
+      res.status(201).json(agent);
+    } catch (error) {
+      console.error("Error creating installation agent:", error);
+      res.status(500).json({ message: "Failed to create installation agent" });
+    }
+  });
+
+  app.patch("/api/installation-agents/:id", async (req: any, res) => {
+    try {
+      const agentId = req.params.id;
+      const updates = req.body;
+      
+      const agent = await storage.updateInstallationAgent(agentId, updates);
+      res.json(agent);
+    } catch (error) {
+      console.error("Error updating installation agent:", error);
+      res.status(500).json({ message: "Failed to update installation agent" });
+    }
+  });
+
+  app.delete("/api/installation-agents/:id", async (req: any, res) => {
+    try {
+      const agentId = req.params.id;
+      await storage.deleteInstallationAgent(agentId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting installation agent:", error);
+      res.status(500).json({ message: "Failed to delete installation agent" });
+    }
+  });
+
+  // Installation Job routes
+  app.get("/api/installation-jobs", async (req: any, res) => {
+    try {
+      const userId = "demo-user-123";
+      const jobs = await storage.getInstallationJobs(userId);
+      res.json(jobs);
+    } catch (error) {
+      console.error("Error fetching installation jobs:", error);
+      res.status(500).json({ message: "Failed to fetch installation jobs" });
+    }
+  });
+
+  app.post("/api/installation-jobs", async (req: any, res) => {
+    try {
+      const userId = "demo-user-123";
+      const jobData = insertInstallationJobSchema.parse({
+        ...req.body,
+        id: `job-${Date.now()}`,
+        userId,
+        status: "queued",
+        progress: 0,
+        logs: [],
+        startTime: new Date(),
+      });
+
+      const job = await storage.createInstallationJob(jobData);
+      
+      // Log activity
+      await storage.createActivity({
+        userId,
+        deviceId: job.deviceId,
+        type: "installation_started",
+        description: `Installation job for ${job.packageName} started`,
+      });
+
+      res.status(201).json(job);
+    } catch (error) {
+      console.error("Error creating installation job:", error);
+      res.status(500).json({ message: "Failed to create installation job" });
+    }
+  });
+
+  app.patch("/api/installation-jobs/:id", async (req: any, res) => {
+    try {
+      const jobId = req.params.id;
+      const updates = req.body;
+      
+      const job = await storage.updateInstallationJob(jobId, updates);
+      res.json(job);
+    } catch (error) {
+      console.error("Error updating installation job:", error);
+      res.status(500).json({ message: "Failed to update installation job" });
     }
   });
 

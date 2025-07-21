@@ -267,12 +267,50 @@ export const evidence = pgTable("evidence", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Software installation agents table
+export const installationAgents = pgTable("installation_agents", {
+  id: varchar("id").primaryKey(),
+  name: varchar("name").notNull(),
+  platform: varchar("platform").notNull(), // windows, macos, linux, android, ios
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  status: varchar("status").notNull().default("idle"), // active, paused, error, idle
+  capabilities: jsonb("capabilities").default('[]'),
+  currentTaskId: varchar("current_task_id"),
+  statistics: jsonb("statistics").default('{"packagesInstalled": 0, "successRate": 100, "averageInstallTime": 0}'),
+  configuration: jsonb("configuration").default('{"autoInstall": true, "retryAttempts": 3, "installTimeout": 1800, "allowBetaPackages": false, "packageSources": []}'),
+  lastActivity: timestamp("last_activity").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Installation jobs table
+export const installationJobs = pgTable("installation_jobs", {
+  id: varchar("id").primaryKey(),
+  packageName: varchar("package_name").notNull(),
+  platform: varchar("platform").notNull(),
+  deviceId: integer("device_id").references(() => devices.id).notNull(),
+  agentId: varchar("agent_id").references(() => installationAgents.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  status: varchar("status").notNull().default("queued"), // queued, in_progress, completed, failed
+  progress: integer("progress").default(0),
+  logs: jsonb("logs").default('[]'),
+  metadata: jsonb("metadata"), // Installation details, package info, etc.
+  startTime: timestamp("start_time"),
+  endTime: timestamp("end_time"),
+  estimatedCompletion: timestamp("estimated_completion"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   devices: many(devices),
   configurations: many(configurations),
   activities: many(activities),
   aiAgents: many(aiAgents),
+  installationAgents: many(installationAgents),
+  installationJobs: many(installationJobs),
   aiTasks: many(aiTasks),
   aiNotifications: many(aiNotifications),
   ownedTeams: many(teams),
@@ -451,6 +489,29 @@ export const securitySettingsRelations = relations(securitySettings, ({ one }) =
   }),
 }));
 
+export const installationAgentsRelations = relations(installationAgents, ({ one, many }) => ({
+  user: one(users, {
+    fields: [installationAgents.userId],
+    references: [users.id],
+  }),
+  jobs: many(installationJobs),
+}));
+
+export const installationJobsRelations = relations(installationJobs, ({ one }) => ({
+  user: one(users, {
+    fields: [installationJobs.userId],
+    references: [users.id],
+  }),
+  device: one(devices, {
+    fields: [installationJobs.deviceId],
+    references: [devices.id],
+  }),
+  agent: one(installationAgents, {
+    fields: [installationJobs.agentId],
+    references: [installationAgents.id],
+  }),
+}));
+
 // Insert schemas
 export const insertDeviceSchema = createInsertSchema(devices).omit({
   id: true,
@@ -494,6 +555,17 @@ export const insertAiTaskSchema = createInsertSchema(aiTasks).omit({
 export const insertAiNotificationSchema = createInsertSchema(aiNotifications).omit({
   id: true,
   createdAt: true,
+});
+
+export const insertInstallationAgentSchema = createInsertSchema(installationAgents).omit({
+  createdAt: true,
+  updatedAt: true,
+  lastActivity: true,
+});
+
+export const insertInstallationJobSchema = createInsertSchema(installationJobs).omit({
+  createdAt: true,
+  updatedAt: true,
 });
 
 export const insertTeamSchema = createInsertSchema(teams).omit({
@@ -547,3 +619,7 @@ export type Investigation = typeof investigations.$inferSelect;
 export type InsertInvestigation = z.infer<typeof insertInvestigationSchema>;
 export type Evidence = typeof evidence.$inferSelect;
 export type InsertEvidence = z.infer<typeof insertEvidenceSchema>;
+export type InstallationAgent = typeof installationAgents.$inferSelect;
+export type InsertInstallationAgent = z.infer<typeof insertInstallationAgentSchema>;
+export type InstallationJob = typeof installationJobs.$inferSelect;
+export type InsertInstallationJob = z.infer<typeof insertInstallationJobSchema>;

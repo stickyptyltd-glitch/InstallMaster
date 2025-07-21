@@ -26,6 +26,12 @@ import {
   type InsertAiTask,
   type AiNotification,
   type InsertAiNotification,
+  type InstallationAgent,
+  type InsertInstallationAgent,
+  type InstallationJob,
+  type InsertInstallationJob,
+  installationAgents,
+  installationJobs,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, sql } from "drizzle-orm";
@@ -94,6 +100,19 @@ export interface IStorage {
   createAiNotification(notification: InsertAiNotification): Promise<AiNotification>;
   updateAiNotification(id: number, updates: Partial<InsertAiNotification>): Promise<AiNotification>;
   deleteAiNotification(id: number): Promise<void>;
+
+  // Installation Agent operations
+  getInstallationAgents(userId: string): Promise<InstallationAgent[]>;
+  getInstallationAgent(id: string): Promise<InstallationAgent | undefined>;
+  createInstallationAgent(agent: InsertInstallationAgent): Promise<InstallationAgent>;
+  updateInstallationAgent(id: string, updates: Partial<InsertInstallationAgent>): Promise<InstallationAgent>;
+  deleteInstallationAgent(id: string): Promise<void>;
+
+  // Installation Job operations
+  getInstallationJobs(userId: string): Promise<InstallationJob[]>;
+  getAgentJobs(agentId: string): Promise<InstallationJob[]>;
+  createInstallationJob(job: InsertInstallationJob): Promise<InstallationJob>;
+  updateInstallationJob(id: string, updates: Partial<InsertInstallationJob>): Promise<InstallationJob>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -384,6 +403,57 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAiNotification(id: number): Promise<void> {
     await db.delete(aiNotifications).where(eq(aiNotifications.id, id));
+  }
+
+  // Installation Agent operations
+  async getInstallationAgents(userId: string): Promise<InstallationAgent[]> {
+    return db.select().from(installationAgents).where(eq(installationAgents.userId, userId)).orderBy(desc(installationAgents.lastActivity));
+  }
+
+  async getInstallationAgent(id: string): Promise<InstallationAgent | undefined> {
+    const [agent] = await db.select().from(installationAgents).where(eq(installationAgents.id, id));
+    return agent;
+  }
+
+  async createInstallationAgent(agent: InsertInstallationAgent): Promise<InstallationAgent> {
+    const [newAgent] = await db.insert(installationAgents).values(agent).returning();
+    return newAgent;
+  }
+
+  async updateInstallationAgent(id: string, updates: Partial<InsertInstallationAgent>): Promise<InstallationAgent> {
+    const [updatedAgent] = await db
+      .update(installationAgents)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(installationAgents.id, id))
+      .returning();
+    return updatedAgent;
+  }
+
+  async deleteInstallationAgent(id: string): Promise<void> {
+    await db.delete(installationAgents).where(eq(installationAgents.id, id));
+  }
+
+  // Installation Job operations
+  async getInstallationJobs(userId: string): Promise<InstallationJob[]> {
+    return db.select().from(installationJobs).where(eq(installationJobs.userId, userId)).orderBy(desc(installationJobs.createdAt));
+  }
+
+  async getAgentJobs(agentId: string): Promise<InstallationJob[]> {
+    return db.select().from(installationJobs).where(eq(installationJobs.agentId, agentId)).orderBy(desc(installationJobs.createdAt));
+  }
+
+  async createInstallationJob(job: InsertInstallationJob): Promise<InstallationJob> {
+    const [newJob] = await db.insert(installationJobs).values(job).returning();
+    return newJob;
+  }
+
+  async updateInstallationJob(id: string, updates: Partial<InsertInstallationJob>): Promise<InstallationJob> {
+    const [updatedJob] = await db
+      .update(installationJobs)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(installationJobs.id, id))
+      .returning();
+    return updatedJob;
   }
 }
 
