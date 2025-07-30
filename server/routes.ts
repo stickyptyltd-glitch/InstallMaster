@@ -194,9 +194,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Configuration routes
-  app.get("/api/configurations", isAuthenticated, async (req: any, res) => {
+  app.get("/api/configurations", async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      // Use demo user for development
+      const userId = "demo-user-123";
       const configurations = await storage.getConfigurations(userId);
       res.json(configurations);
     } catch (error) {
@@ -334,9 +335,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Deployment routes
-  app.get("/api/deployments", isAuthenticated, async (req: any, res) => {
+  app.get("/api/deployments", async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      // Use demo user for development
+      const userId = "demo-user-123";
       const deployments = await storage.getDeployments(userId);
       res.json(deployments);
     } catch (error) {
@@ -398,15 +400,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Activity routes
-  app.get("/api/activities", isAuthenticated, async (req: any, res) => {
+  app.get("/api/activities", async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      // Use demo user for development
+      const userId = "demo-user-123";
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
       const activities = await storage.getActivities(userId, limit);
       res.json(activities);
     } catch (error) {
       console.error("Error fetching activities:", error);
       res.status(500).json({ message: "Failed to fetch activities" });
+    }
+  });
+
+  // AI Notifications routes
+  app.get("/api/ai/notifications", async (req: any, res) => {
+    try {
+      // Use demo user for development
+      const userId = "demo-user-123";
+      const notifications = await storage.getAiNotifications ? 
+        await storage.getAiNotifications(userId) : [];
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching AI notifications:", error);
+      res.status(500).json({ message: "Failed to fetch AI notifications" });
     }
   });
 
