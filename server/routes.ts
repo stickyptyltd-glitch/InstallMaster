@@ -18,19 +18,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
 
   // Auth routes
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      // Demo authentication - in production, verify against database
+      if (email === "demo@example.com" && password === "password123") {
+        // Set session cookie or JWT token
+        res.cookie("auth_token", "demo-session-token", {
+          httpOnly: true,
+          secure: false, // Set to true in production with HTTPS
+          maxAge: 24 * 60 * 60 * 1000, // 24 hours
+        });
+        
+        res.json({
+          success: true,
+          message: "Login successful",
+          user: {
+            id: "demo-user-123",
+            email: "demo@example.com",
+            firstName: "Demo",
+            lastName: "User",
+          }
+        });
+      } else {
+        res.status(401).json({
+          success: false,
+          message: "Invalid email or password"
+        });
+      }
+    } catch (error) {
+      console.error("Error during login:", error);
+      res.status(500).json({
+        success: false,
+        message: "Login failed"
+      });
+    }
+  });
+
+  app.post("/api/auth/logout", async (req, res) => {
+    try {
+      res.clearCookie("auth_token");
+      res.json({
+        success: true,
+        message: "Logged out successfully"
+      });
+    } catch (error) {
+      console.error("Error during logout:", error);
+      res.status(500).json({
+        success: false,
+        message: "Logout failed"
+      });
+    }
+  });
+
   app.get("/api/auth/user", async (req: any, res) => {
     try {
-      // Return demo user for development
-      const demoUser = {
-        id: "demo-user-123",
-        email: "demo@example.com",
-        firstName: "Demo",
-        lastName: "User",
-        profileImageUrl: null,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      };
-      res.json(demoUser);
+      // Check for auth token in cookies
+      const authToken = req.cookies?.auth_token;
+      
+      if (authToken === "demo-session-token") {
+        const demoUser = {
+          id: "demo-user-123",
+          email: "demo@example.com",
+          firstName: "Demo",
+          lastName: "User",
+          profileImageUrl: null,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        };
+        res.json(demoUser);
+      } else {
+        res.status(401).json({ message: "Not authenticated" });
+      }
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });

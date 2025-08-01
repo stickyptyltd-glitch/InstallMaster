@@ -156,7 +156,19 @@ export default function Sidebar() {
             </p>
             <p className="text-xs text-gray-500 truncate">System Administrator</p>
           </div>
-          <Button variant="ghost" size="sm" className="p-1">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="p-1"
+            onClick={async () => {
+              try {
+                await fetch("/api/auth/logout", { method: "POST" });
+                window.location.href = "/";
+              } catch (error) {
+                console.error("Logout failed:", error);
+              }
+            }}
+          >
             <MoreVertical className="w-4 h-4 text-gray-400" />
           </Button>
         </div>
