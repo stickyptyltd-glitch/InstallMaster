@@ -236,12 +236,23 @@ export class DatabaseStorage implements IStorage {
 
   // Deployment operations
   async getDeployments(userId: string): Promise<Deployment[]> {
-    return db
-      .select()
+    const results = await db
+      .select({
+        id: deployments.id,
+        deviceId: deployments.deviceId,
+        configurationId: deployments.configurationId,
+        status: deployments.status,
+        startedAt: deployments.startedAt,
+        completedAt: deployments.completedAt,
+        errorMessage: deployments.errorMessage,
+        deploymentLog: deployments.deploymentLog,
+        createdAt: deployments.createdAt,
+      })
       .from(deployments)
       .innerJoin(devices, eq(deployments.deviceId, devices.id))
       .where(eq(devices.userId, userId))
       .orderBy(desc(deployments.createdAt));
+    return results;
   }
 
   async getDeviceDeployments(deviceId: number): Promise<Deployment[]> {
